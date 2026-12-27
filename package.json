@@ -20,6 +20,7 @@
     "build:viewer": "pnpm --filter @opening-studio/viewer build",
     "build:store": "pnpm --filter @opening-studio/store build",
     "build:site": "pnpm build:viewer && pnpm build:store && tsx scripts/assemble-site.ts",
+    "publish:viewer": "pnpm build:viewer && tsx scripts/publish-viewer.ts",
     "tauri": "pnpm --filter @opening-studio/studio tauri"
   },
   "devDependencies": {

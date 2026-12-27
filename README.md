@@ -47,6 +47,11 @@ To swap a file, save over it and build again. The date, changelog and download l
 To host the viewer elsewhere, build the store with `VITE_VIEWER_URL=https://viewer.example.com/` and let that origin fetch
 the store's files (CORS).
 
+## Viewer website
+
+GitHub Pages serves `docs/`, a built copy of the viewer, at https://vedanthnayak.github.io/opening-studio/. After changing
+the viewer, run `pnpm publish:viewer`, commit and push.
+
 ## Desktop app
 
 Install the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your system, then:
