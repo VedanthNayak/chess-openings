@@ -1,0 +1,9 @@
+{
+  "name": "@opening-studio/copen-format",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts", "./chess": "./src/chess.ts" },
+  "scripts": { "typecheck": "tsc -p ." },
+  "dependencies": { "chess.js": "catalog:", "fflate": "^0.8.4", "zod": "^4.0.0" }
+}

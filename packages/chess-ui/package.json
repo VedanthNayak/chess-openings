@@ -1,0 +1,21 @@
+{
+  "name": "@opening-studio/chess-ui",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts", "./styles.css": "./src/styles.css" },
+  "scripts": { "typecheck": "tsc -p ." },
+  "peerDependencies": { "react": "^19.0.0", "react-dom": "^19.0.0" },
+  "dependencies": {
+    "@fontsource-variable/figtree": "^5.0.0",
+    "@opening-studio/copen-format": "workspace:*",
+    "dompurify": "^3.5.2",
+    "marked": "^18.4.4"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  }
+}

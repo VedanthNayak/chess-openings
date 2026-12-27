@@ -1,0 +1,305 @@
+import {
+  Board,
+  BADGE_IMAGES,
+  BADGE_INFO,
+  Changelog,
+  DRAW_COLORS,
+  EMPTY_DRAWING,
+  EvalBar,
+  evalView,
+  formatDate,
+  Icon,
+  lastMoveOf,
+  Logo,
+  Markdown,
+  MoveTree,
+  NAV_KEYS,
+  navigate,
+  SideChip,
+  studyLine,
+  toggleMark,
+  useHotkeys,
+  type NavStep,
+} from "@opening-studio/chess-ui";
+import { moveLabel, type CopenFile, type Side } from "@opening-studio/copen-format";
+import { openCopen, positionStatus, tryMove } from "@opening-studio/copen-format/chess";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : "This file could not be opened.");
+
+/** Address given by a catalog link, such as `?src=../openings/Folder/file.copen`. */
+function linkedFile(): URL | null {
+  const source = new URLSearchParams(location.search).get("src");
+  if (!source) return null;
+  const url = URL.parse(source, location.href);
+  return url && /^https?:$/.test(url.protocol) ? url : null;
+}
+
+export function App() {
+  const [file, setFile] = useState<CopenFile | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(() => linkedFile() !== null);
+  const [dragging, setDragging] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
+
+  const open = useCallback((bytes: Uint8Array) => {
+    try {
+      setFile(openCopen(bytes));
+      setError(null);
+    } catch (e) {
+      setError(messageOf(e));
+    }
+  }, []);
+
+  useEffect(() => {
+    const url = linkedFile();
+    if (!url) return;
+    const abort = new AbortController();
+    fetch(url, { signal: abort.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("That opening is no longer at this address.");
+        open(new Uint8Array(await response.arrayBuffer()));
+        setLoading(false);
+      })
+      .catch((e: unknown) => {
+        if (abort.signal.aborted) return;
+        setError(e instanceof TypeError ? "That file could not be reached. Download it, then drop it here." : messageOf(e));
+        setLoading(false);
+      });
+    return () => abort.abort();
+  }, [open]);
+
+  useEffect(() => {
+    document.title = file ? `${file.meta.title || "Untitled study"} - Opening Viewer` : "Opening Viewer";
+  }, [file]);
+
+  // The whole window accepts a drop, so a near miss does not make the browser navigate to the file.
+  useEffect(() => {
+    const over = (event: DragEvent) => {
+      if (!event.dataTransfer?.types.includes("Files")) return;
+      event.preventDefault();
+      setDragging(true);
+    };
+    const leave = (event: DragEvent) => {
+      if (!event.relatedTarget) setDragging(false);
+    };
+    const drop = (event: DragEvent) => {
+      event.preventDefault();
+      setDragging(false);
+      const dropped = event.dataTransfer?.files[0];
+      if (dropped) void dropped.arrayBuffer().then((b) => open(new Uint8Array(b)));
+    };
+    window.addEventListener("dragover", over);
+    window.addEventListener("dragleave", leave);
+    window.addEventListener("drop", drop);
+    return () => {
+      window.removeEventListener("dragover", over);
+      window.removeEventListener("dragleave", leave);
+      window.removeEventListener("drop", drop);
+    };
+  }, [open]);
+
+  return (
+    <div className="viewer" data-dragging={dragging || undefined}>
+      <header className="bar">
+        <span className="brand">
+          <Logo size={24} /> Opening Viewer
+        </span>
+        {file && (
+          <button type="button" className="btn" onClick={() => picker.current?.click()}>
+            <Icon name="folder" /> Open another
+          </button>
+        )}
+      </header>
+      <input
+        ref={picker}
+        type="file"
+        // iOS greys out files whose type it does not know, so the filter also allows any type.
+        accept=".copen,application/x-copen,application/octet-stream"
+        hidden
+        onChange={(event) => {
+          const picked = event.target.files?.[0];
+          event.target.value = "";
+          if (picked) void picked.arrayBuffer().then((b) => open(new Uint8Array(b)));
+        }}
+      />
+      {error && (
+        <p className="load-error" role="alert">
+          {error}
+        </p>
+      )}
+      {file ? (
+        <Study key={`${file.meta.updatedAt}${file.meta.title}`} file={file} />
+      ) : (
+        <main className="drop">
+          {loading ? (
+            <p>Opening the study.</p>
+          ) : (
+            <button type="button" className="drop-zone" onClick={() => picker.current?.click()}>
+              <EmptyBoard />
+              <strong>Drop a .copen file here</strong>
+              <span>or choose one from your device</span>
+            </button>
+          )}
+          <p className="drop-note">The file stays on your device. Nothing is uploaded, and nothing you do here changes it.</p>
+        </main>
+      )}
+    </div>
+  );
+}
+
+const START = new Map<string, string[]>();
+const EmptyBoard = () => (
+  <div className="drop-board" aria-hidden="true">
+    <Board fen="8/8/8/8/8/8/8/8 w - - 0 1" orientation="w" coordinates={false} dests={START} />
+  </div>
+);
+
+function Study({ file }: { file: CopenFile }) {
+  const { meta, tree } = file;
+  const [currentId, setCurrentId] = useState(tree.rootId);
+  const [orientation, setOrientation] = useState<Side>(meta.side);
+  const [scratch, setScratch] = useState(EMPTY_DRAWING);
+  const [drawMode, setDrawMode] = useState(false);
+  const [color, setColor] = useState<string>(DRAW_COLORS[3].value);
+  const node = tree.nodes[currentId]!;
+
+  const go = useCallback((id: string) => {
+    setCurrentId(id);
+    setScratch(EMPTY_DRAWING);
+  }, []);
+  const flip = () => setOrientation((o) => (o === "w" ? "b" : "w"));
+
+  useHotkeys((event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return false;
+    const step = NAV_KEYS[event.key];
+    if (step) go(navigate(tree, currentId, step));
+    else if (event.key.toLowerCase() === "f") flip();
+    else if (event.key.toLowerCase() === "c") setScratch(EMPTY_DRAWING);
+    else return false;
+    return true;
+  });
+
+  // Only moves that are in the study can be played, which doubles as a way to test yourself.
+  const replies = useMemo(
+    () => node.childrenIds.map((id) => ({ id, move: tryMove(node.fen, tree.nodes[id]!.san)! })),
+    [node, tree],
+  );
+  const dests = useMemo(() => {
+    const map = new Map<string, string[]>();
+    for (const { move } of replies) map.set(move.from, [...(map.get(move.from) ?? []), move.to]);
+    return map;
+  }, [replies]);
+  const lastMove = useMemo(() => lastMoveOf(tree, currentId), [tree, currentId]);
+  const checkSquare = useMemo(() => positionStatus(node.fen).checkSquare, [node.fen]);
+
+  const step = (name: NavStep, label: string) => {
+    const target = navigate(tree, currentId, name);
+    return (
+      <button type="button" className="btn btn-icon" disabled={target === currentId} aria-label={label} title={label} onClick={() => go(target)}>
+        <Icon name={name as "next"} size={22} />
+      </button>
+    );
+  };
+  const where = studyLine(meta);
+
+  return (
+    <main className="study">
+      <header className="study-title">
+        <h1>{meta.title || "Untitled study"}</h1>
+        <p>
+          <SideChip side={meta.side} />
+          {where && <span>{where}</span>}
+          {meta.author && <span>By {meta.author}</span>}
+          <span>Updated {formatDate(meta.updatedAt)}</span>
+        </p>
+      </header>
+
+      <div className="study-board">
+        <div className="board-frame">
+          <EvalBar view={evalView(node)} orientation={orientation} />
+          <Board
+            fen={node.fen}
+            orientation={orientation}
+            lastMove={lastMove}
+            checkSquare={checkSquare}
+            badge={node.badge}
+            arrows={node.arrows}
+            highlights={node.highlights}
+            scratchArrows={scratch.arrows}
+            scratchHighlights={scratch.highlights}
+            dests={dests}
+            onMove={(from, to, promotion) => {
+              const reply = replies.find(({ move }) => move.uci === from + to + (promotion ?? ""));
+              if (reply) go(reply.id);
+            }}
+            onDraw={(from, to) => setScratch((s) => toggleMark(s, from, to, color))}
+            drawColor={color}
+            drawMode={drawMode}
+          />
+        </div>
+        <div className="board-controls">
+          <div>
+            {step("start", "Start")}
+            {step("previous", "Previous move")}
+            {step("next", "Next move")}
+            {step("end", "End of line")}
+          </div>
+          <div>
+            <button type="button" className="btn btn-icon" aria-label="Flip board" title="Flip board (F)" onClick={flip}>
+              <Icon name="flip" />
+            </button>
+            <button
+              type="button"
+              className="btn btn-icon"
+              aria-pressed={drawMode}
+              aria-label="Draw arrows"
+              title="Draw arrows. The right mouse button always draws."
+              onClick={() => setDrawMode(!drawMode)}
+            >
+              <Icon name="pencil" />
+            </button>
+          </div>
+        </div>
+        {(drawMode || scratch.arrows.length + scratch.highlights.length > 0) && (
+          <div className="scratch-tools">
+            {DRAW_COLORS.map((c) => (
+              <button key={c.value} type="button" className="swatch" aria-label={c.name} aria-pressed={color === c.value} style={{ background: c.value }} onClick={() => setColor(c.value)} />
+            ))}
+            <button type="button" className="btn btn-quiet" onClick={() => setScratch(EMPTY_DRAWING)} title="Clear (C)">
+              Clear my arrows
+            </button>
+          </div>
+        )}
+      </div>
+
+      <section className="study-note" aria-live="polite">
+        <h2>
+          {node.badge && <img src={BADGE_IMAGES[node.badge]} alt={BADGE_INFO[node.badge].label} title={BADGE_INFO[node.badge].label} />}
+          {moveLabel(node) || "Starting position"}
+        </h2>
+        {node.tags.length > 0 && (
+          <div className="tags">
+            {node.tags.map((tag) => (
+              <span key={tag} className="tag">
+                {tag}
+              </span>
+            ))}
+          </div>
+        )}
+        {node.noteMd.trim() ? <Markdown source={node.noteMd} /> : <p className="quiet">No note on this move.</p>}
+      </section>
+
+      <section className="study-moves" aria-label="Moves">
+        <MoveTree tree={tree} currentId={currentId} onSelect={go} />
+      </section>
+
+      {meta.changelog.length > 0 && (
+        <section className="study-log">
+          <h2>What changed</h2>
+          <Changelog entries={meta.changelog} />
+        </section>
+      )}
+    </main>
+  );
+}

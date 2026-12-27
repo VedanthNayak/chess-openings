@@ -1,0 +1,33 @@
+{
+  "name": "opening-studio",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "sync:openings": "tsx scripts/sync-openings.ts",
+    "build:book": "tsx scripts/build-book.ts",
+    "test": "vitest run",
+    "typecheck": "pnpm -r typecheck && tsc -p scripts",
+    "dev:studio": "pnpm --filter @opening-studio/studio dev",
+    "dev:viewer": "pnpm --filter @opening-studio/viewer dev",
+    "dev:store": "pnpm --filter @opening-studio/store dev",
+    "build": "pnpm build:studio && pnpm build:site",
+    "build:studio": "pnpm --filter @opening-studio/studio build",
+    "build:viewer": "pnpm --filter @opening-studio/viewer build",
+    "build:store": "pnpm --filter @opening-studio/store build",
+    "build:site": "pnpm build:viewer && pnpm build:store && tsx scripts/assemble-site.ts",
+    "tauri": "pnpm --filter @opening-studio/studio tauri"
+  },
+  "devDependencies": {
+    "@opening-studio/copen-format": "workspace:*",
+    "@types/node": "^26.6.12",
+    "chess-openings-graph": "^0.1.0",
+    "chess.js": "catalog:",
+    "tsx": "^4.23.16",
+    "typescript": "catalog:",
+    "vitest": "^5.1.2"
+  }
+}

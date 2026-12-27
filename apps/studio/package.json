@@ -1,0 +1,34 @@
+{
+  "name": "@opening-studio/studio",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prepare:assets": "pnpm -w sync:openings && node scripts/copy-engine.mjs",
+    "dev": "pnpm run prepare:assets && vite",
+    "build": "pnpm run prepare:assets && tsc -p . && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p .",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@opening-studio/chess-ui": "workspace:*",
+    "@opening-studio/copen-format": "workspace:*",
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
+    "@tauri-apps/plugin-fs": "^2.8.0",
+    "chess.js": "catalog:",
+    "fix-webm-duration": "^1.0.6",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "zustand": "^5.0.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "stockfish": "^19.0.2",
+    "vite": "catalog:"
+  }
+}

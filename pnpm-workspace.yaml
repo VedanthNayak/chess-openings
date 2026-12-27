@@ -1,0 +1,16 @@
+packages:
+  - packages/*
+  - apps/*
+
+catalog:
+  '@types/react': ^19.0.0
+  '@types/react-dom': ^19.0.0
+  '@vitejs/plugin-react': ^6.4.0
+  chess.js: ^1.4.0
+  react: ^19.3.1
+  react-dom: ^19.3.1
+  typescript: ^7.1.2
+  vite: ^8.4.6
+
+onlyBuiltDependencies:
+  - esbuild
