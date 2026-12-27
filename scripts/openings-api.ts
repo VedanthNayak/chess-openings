@@ -1,7 +1,8 @@
-import { mkdir, readFile, readdir, rename, rm, rmdir, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rename, rm, rmdir, stat } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import { openCopen } from "@opening-studio/copen-format/chess";
+import { replaceFile, retryBusy } from "./sync";
 
 /**
  * Lets Studio read and write Openings/ through its local server, so saving to disk works in every
@@ -9,6 +10,7 @@ import { openCopen } from "@opening-studio/copen-format/chess";
  */
 export const API_PATH = "/__openings";
 export const API_HEADER = "x-opening-studio";
+export const WARNING_HEADER = "x-publish-warning";
 const MAX_BYTES = 32 * 1024 * 1024;
 
 class RequestError extends Error {
@@ -70,7 +72,7 @@ async function list(root: string) {
 /** Deletes a folder's studies, then the folder. Anything else kept in there is left alone. */
 async function removeFolder(folder: string): Promise<void> {
   for (const name of await readdir(folder)) {
-    if (name.endsWith(".copen")) await rm(path.join(folder, name));
+    if (name.endsWith(".copen")) await retryBusy(() => rm(path.join(folder, name)));
   }
   await rmdir(folder).catch(() => {
     throw new RequestError(409, "The studies were deleted, but the folder stays because it holds other files.");
@@ -95,8 +97,7 @@ async function handle(root: string, request: IncomingMessage): Promise<{ body?: 
       openCopen(bytes);
       await mkdir(path.dirname(file), { recursive: true });
       // Through a temporary file, so a crash in the middle cannot destroy the last version.
-      await writeFile(`${file}.saving`, bytes);
-      await rename(`${file}.saving`, file);
+      await replaceFile(file, bytes);
       return { changed: true };
     }
     case "POST /folder":
@@ -108,12 +109,12 @@ async function handle(root: string, request: IncomingMessage): Promise<{ body?: 
       if (from.toLowerCase() !== to.toLowerCase() && (await exists(to))) {
         throw new RequestError(409, "Something with that name already exists.");
       }
-      await rename(from, to);
+      await retryBusy(() => rename(from, to));
       return { changed: true };
     }
     case "DELETE /": {
       const doomed = locate(root, target);
-      if (target!.includes("/")) await rm(doomed);
+      if (target!.includes("/")) await retryBusy(() => rm(doomed));
       else await removeFolder(doomed);
       return { changed: true };
     }
@@ -129,9 +130,14 @@ export function openingsApi(root: string, onChange: () => Promise<unknown>) {
     try {
       const { body, bytes, changed } = await handle(root, request);
       if (changed) {
-        // One at a time. A damaged file elsewhere must not make this save look failed.
-        publishing = publishing.then(onChange).catch((error: unknown) => console.error(String(error)));
-        await publishing;
+        // One at a time. The study is safe by now, so a problem here is a warning, not a failed save.
+        const run = publishing.then(onChange);
+        publishing = run.catch(() => undefined);
+        await run.catch((error: unknown) => {
+          console.error(error);
+          const reason = error instanceof Error ? error.message : String(error);
+          response.setHeader(WARNING_HEADER, encodeURIComponent(reason));
+        });
       }
       response.setHeader("cache-control", "no-store");
       response.setHeader("content-type", bytes ? "application/octet-stream" : "application/json");

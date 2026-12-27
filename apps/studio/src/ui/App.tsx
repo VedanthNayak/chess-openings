@@ -18,7 +18,7 @@ import {
   useActiveTab,
   useApp,
 } from "../state";
-import { attempt, DialogHost, Notices } from "./dialogs";
+import { attempt, DialogHost, Notices, notify } from "./dialogs";
 import { BoardStage } from "./BoardStage";
 import { LibraryPane } from "./LibraryPane";
 import { SidePanel } from "./SidePanel";
@@ -38,7 +38,7 @@ export function App() {
 
   useEffect(() => {
     void attempt(async () => {
-      const restored = await restoreLibrary();
+      const restored = await restoreLibrary((text) => notify(text, true));
       await setLibrary(restored.library);
       setReconnect(() => restored.reconnect);
     });

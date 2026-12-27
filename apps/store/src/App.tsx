@@ -24,15 +24,24 @@ export function App() {
   const [side, setSide] = useState<Side | "all">("all");
 
   useEffect(() => {
-    fetch("./openings-index.json", { cache: "no-cache" })
-      .then((response) => {
-        if (!response.ok) throw new Error(String(response.status));
-        return response.json() as Promise<ManifestEntry[]>;
-      })
-      .then(
-        (entries) => setLoad({ state: "ready", entries }),
-        () => setLoad({ state: "failed" }),
-      );
+    const refresh = () => {
+      if (document.hidden) return;
+      fetch("./openings-index.json", { cache: "no-cache" })
+        .then((response) => {
+          if (!response.ok) throw new Error(String(response.status));
+          return response.json() as Promise<ManifestEntry[]>;
+        })
+        .then(
+          (entries) => setLoad({ state: "ready", entries }),
+          // A failed refresh must not hide a list that is already on screen.
+          () => setLoad((old) => (old.state === "ready" ? old : { state: "failed" })),
+        );
+    };
+    refresh();
+    // Coming back to this tab, or using the browser's Back button, shows the latest files.
+    const events = ["focus", "pageshow", "visibilitychange"] as const;
+    for (const name of events) window.addEventListener(name, refresh);
+    return () => events.forEach((name) => window.removeEventListener(name, refresh));
   }, []);
 
   const entries = load.state === "ready" ? load.entries : [];

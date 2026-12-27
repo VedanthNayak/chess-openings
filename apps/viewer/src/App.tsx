@@ -37,12 +37,21 @@ function linkedFile(): URL | null {
   return url && /^https?:$/.test(url.protocol) ? url : null;
 }
 
+/** The combined site build puts the viewer in a folder of the store. Set VITE_STORE_URL to host it elsewhere. */
+const STORE_URL = import.meta.env.VITE_STORE_URL ?? (import.meta.env.DEV ? "http://localhost:5175/" : "../");
+
 export function App() {
   const [file, setFile] = useState<CopenFile | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(() => linkedFile() !== null);
   const [dragging, setDragging] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
+  /** Set once the reader opens a file of their own, which must not be swapped for the linked one. */
+  const replaced = useRef(false);
+  const openOwn = (blob: Blob) => {
+    replaced.current = true;
+    void blob.arrayBuffer().then((b) => open(new Uint8Array(b)));
+  };
 
   const open = useCallback((bytes: Uint8Array) => {
     try {
@@ -57,18 +66,33 @@ export function App() {
     const url = linkedFile();
     if (!url) return;
     const abort = new AbortController();
-    fetch(url, { signal: abort.signal })
-      .then(async (response) => {
-        if (!response.ok) throw new Error("That opening is no longer at this address.");
-        open(new Uint8Array(await response.arrayBuffer()));
-        setLoading(false);
-      })
-      .catch((e: unknown) => {
-        if (abort.signal.aborted) return;
-        setError(e instanceof TypeError ? "That file could not be reached. Download it, then drop it here." : messageOf(e));
-        setLoading(false);
-      });
-    return () => abort.abort();
+    let shown = "";
+    const load = () => {
+      if (document.hidden) return;
+      fetch(url, { signal: abort.signal, cache: "no-cache" })
+        .then(async (response) => {
+          if (!response.ok) throw new Error("That opening is no longer at this address.");
+          const bytes = new Uint8Array(await response.arrayBuffer());
+          // Reopen only when the file changed, so returning to the tab keeps your place in the moves.
+          if (shown === bytes.join()) return;
+          if (!replaced.current) open(bytes);
+          shown = bytes.join();
+          setLoading(false);
+        })
+        .catch((e: unknown) => {
+          if (abort.signal.aborted || shown) return;
+          setError(e instanceof TypeError ? "That file could not be reached. Download it, then drop it here." : messageOf(e));
+          setLoading(false);
+        });
+    };
+    load();
+    window.addEventListener("focus", load);
+    document.addEventListener("visibilitychange", load);
+    return () => {
+      abort.abort();
+      window.removeEventListener("focus", load);
+      document.removeEventListener("visibilitychange", load);
+    };
   }, [open]);
 
   useEffect(() => {
@@ -89,7 +113,7 @@ export function App() {
       event.preventDefault();
       setDragging(false);
       const dropped = event.dataTransfer?.files[0];
-      if (dropped) void dropped.arrayBuffer().then((b) => open(new Uint8Array(b)));
+      if (dropped) openOwn(dropped);
     };
     window.addEventListener("dragover", over);
     window.addEventListener("dragleave", leave);
@@ -104,9 +128,15 @@ export function App() {
   return (
     <div className="viewer" data-dragging={dragging || undefined}>
       <header className="bar">
-        <span className="brand">
-          <Logo size={24} /> Opening Viewer
-        </span>
+        {linkedFile() ? (
+          <a className="btn back" href={STORE_URL}>
+            <Icon name="previous" /> All openings
+          </a>
+        ) : (
+          <span className="brand">
+            <Logo size={24} /> Opening Viewer
+          </span>
+        )}
         {file && (
           <button type="button" className="btn" onClick={() => picker.current?.click()}>
             <Icon name="folder" /> Open another
@@ -122,7 +152,7 @@ export function App() {
         onChange={(event) => {
           const picked = event.target.files?.[0];
           event.target.value = "";
-          if (picked) void picked.arrayBuffer().then((b) => open(new Uint8Array(b)));
+          if (picked) openOwn(picked);
         }}
       />
       {error && (

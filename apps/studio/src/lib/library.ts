@@ -154,7 +154,7 @@ export function browserLibrary(storage: Storage = localStorage): Library {
 // ---------------------------------------------------------------- Openings/ through the local server
 
 /** Reads and writes the project's Openings folder by way of the server that Studio runs from. */
-function projectLibrary(): Library {
+function projectLibrary(warn: (text: string) => void): Library {
   const call = async (method: string, route: string, params: Record<string, string> = {}, body?: Uint8Array) => {
     const query = new URLSearchParams(params);
     let response: Response;
@@ -171,6 +171,8 @@ function projectLibrary(): Library {
       const { message } = (await response.json().catch(() => ({}))) as { message?: string };
       throw new Error(message ?? "The Openings folder could not be reached.");
     }
+    const warning = response.headers.get("x-publish-warning");
+    if (warning) warn(`Your study is saved, but the website did not update. ${decodeURIComponent(warning)}`);
     return response;
   };
   return {
@@ -390,7 +392,7 @@ export interface Restored {
   reconnect: (() => Promise<Library | null>) | null;
 }
 
-export async function restoreLibrary(): Promise<Restored> {
+export async function restoreLibrary(warn: (text: string) => void): Promise<Restored> {
   if (desktop) {
     const path = localStorage.getItem(DESKTOP_KEY);
     if (path) {
@@ -400,7 +402,7 @@ export async function restoreLibrary(): Promise<Restored> {
     return { library: null, reconnect: null };
   }
   if (import.meta.env.DEV) {
-    const library = projectLibrary();
+    const library = projectLibrary(warn);
     if (await library.list().then(() => true, () => false)) return { library, reconnect: null };
   }
   if (canConnectFolder) {

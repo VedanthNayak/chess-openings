@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createCopen, createNode, encodeCopen } from "@opening-studio/copen-format";
@@ -61,6 +61,17 @@ it("follows in-place swaps and removes deleted files", async () => {
   expect(after!.title).toBe("New");
   expect(after!.hash).not.toBe(before!.hash);
   expect(await readdir(path.join(targets[1]!, "openings/Sicilian"))).toEqual(["a.copen"]);
+});
+
+it("never recreates the published folder, which Windows forbids while the store runs", async () => {
+  await put("Sicilian/a.copen", study("Old"));
+  await syncOpenings(source, targets);
+  const folder = path.join(targets[1]!, "openings/Sicilian");
+  const before = (await stat(folder)).ino;
+  await put("Sicilian/a.copen", study("New"));
+  await syncOpenings(source, targets);
+  expect((await stat(folder)).ino).toBe(before);
+  expect(await readdir(folder)).toEqual(["a.copen"]);
 });
 
 it("changes nothing when a file is damaged, and names it", async () => {

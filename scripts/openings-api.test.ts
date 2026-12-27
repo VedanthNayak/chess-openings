@@ -54,6 +54,15 @@ it("refuses paths outside the folder and files that are not studies", async () =
   expect(await readdir(root)).toEqual([]);
 });
 
+it("keeps the save but reports it when the store could not be updated", async () => {
+  onChange.mockRejectedValueOnce(new Error("Nothing was synced: b.copen"));
+  const response = await call("PUT", `/file?${at("A/x.copen")}`, study);
+  expect(response.status).toBe(200);
+  expect(decodeURIComponent(response.headers.get("x-publish-warning")!)).toContain("b.copen");
+  expect(await readdir(path.join(root, "A"))).toEqual(["x.copen"]);
+  expect((await call("PUT", `/file?${at("A/x.copen")}`, study)).headers.get("x-publish-warning")).toBeNull();
+});
+
 it("refuses other websites", async () => {
   expect((await call("GET", "", undefined, {})).status).toBe(403);
   const status = (headers: Record<string, string>) =>
