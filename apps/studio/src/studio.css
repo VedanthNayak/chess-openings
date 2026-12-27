@@ -4,7 +4,7 @@ body { overflow: hidden; }
 .workspace {
   height: 100%;
   display: grid;
-  grid-template: "tabs tabs tabs" 40px "tools tools tools" 48px "library stage side" minmax(0, 1fr) / 256px minmax(0, 1fr) clamp(340px, 29vw, 440px);
+  grid-template: "tabs tabs tabs" 40px "tools tools tools" 48px "library stage side" minmax(0, 1fr) / min(var(--library, 256px), 35vw) minmax(0, 1fr) min(var(--side, clamp(340px, 29vw, 440px)), 55vw);
 }
 
 /* Tabs and toolbar */
@@ -66,7 +66,7 @@ body { overflow: hidden; }
 .stage { grid-area: stage; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-3); min-width: 0; min-height: 0; padding: var(--space-4) var(--space-4) var(--space-3); container-type: size; }
 .board-frame { display: flex; gap: 10px; width: min(100cqw - 32px, 100cqh - 104px); min-width: 280px; }
 .board-frame .board { flex: 1; min-width: 0; }
-.stage-controls { width: min(100%, max(100cqh - 104px, 560px)); display: grid; gap: 6px; }
+.stage-controls { width: min(100%, max(100cqh - 104px, 700px)); display: grid; gap: 6px; }
 .control-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
 .control-row-quiet { justify-content: flex-start; gap: 4px 16px; font-size: var(--text-s); color: var(--muted); min-height: 30px; }
 .nav-buttons, .draw-tools, .swatches { display: flex; align-items: center; gap: 4px; }
@@ -107,7 +107,14 @@ select { padding-block: 5px; font-size: var(--text-s); }
 .variation-bar .btn { min-height: 32px; padding-inline: 9px; font-size: var(--text-s); }
 .variation-bar .btn-icon { width: 32px; padding: 0; }
 .variation-bar .btn:last-child { margin-left: auto; }
-.node-panel { flex: 0 1 330px; min-height: 250px; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3) var(--space-4) var(--space-4); overflow-y: auto; }
+.notes-slot { flex: 0 1 330px; min-height: 150px; display: flex; flex-direction: column; }
+.library, .side { position: relative; }
+:is(.library, .side) > .splitter[data-axis="x"] { position: absolute; top: 0; bottom: 0; z-index: 4; }
+.library > .splitter { right: -6px; }
+.side > .splitter[data-axis="x"] { left: -6px; }
+.library-note { padding: var(--space-2) var(--space-4) var(--space-3); font-size: var(--text-s); color: var(--muted); }
+.library-note .btn { width: 100%; margin-bottom: var(--space-2); }
+.node-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3) var(--space-4) var(--space-4); overflow-y: auto; }
 .node-head { display: flex; align-items: center; gap: 8px; }
 .node-head h2 { flex: 1; font-size: 1rem; font-variant-numeric: tabular-nums; }
 .note { flex: 1; display: flex; flex-direction: column; min-height: 130px; gap: 6px; }
@@ -203,7 +210,7 @@ select { padding-block: 5px; font-size: var(--text-s); }
 .meter i { display: block; height: 100%; background: linear-gradient(90deg, var(--green) 70%, var(--gold) 85%, var(--red)); clip-path: inset(0 100% 0 0); }
 
 @media (max-width: 1080px) {
-  .workspace { grid-template-columns: 210px minmax(0, 1fr) 320px; }
+  .workspace { grid-template-columns: min(var(--library, 210px), 35vw) minmax(0, 1fr) min(var(--side, 320px), 55vw); }
   .brand { width: 210px; }
 }
 /* Not a target size, but the browser version should not break on a small window. */
@@ -216,6 +223,7 @@ select { padding-block: 5px; font-size: var(--text-s); }
   .stage-controls { width: 100%; }
   .side { order: 2; }
   .library { order: 3; }
+  .splitter { display: none; }
   .reel { grid-template-columns: 1fr; height: auto; }
   .reel-stage { height: 90vh; }
 }

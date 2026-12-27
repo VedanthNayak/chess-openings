@@ -1,5 +1,5 @@
-import { Icon, Logo, NAV_KEYS, navigate, useHotkeys } from "@opening-studio/chess-ui";
-import { useEffect, useState, type DragEvent } from "react";
+import { Icon, Logo, NAV_KEYS, navigate, useHotkeys, usePanelSize } from "@opening-studio/chess-ui";
+import { useEffect, useState, type CSSProperties, type DragEvent } from "react";
 import { connectDesktop, importPgnFiles, newStudy, openFiles, openPickedFiles, save, saveAs } from "../actions";
 import { useEngine } from "../engine/useEngine";
 import { restoreLibrary, type Library } from "../lib/library";
@@ -28,6 +28,12 @@ export function App() {
   const tab = useActiveTab();
   const [reel, setReel] = useState(false);
   const [reconnect, setReconnect] = useState<(() => Promise<Library | null>) | null>(null);
+  const [libraryWidth, setLibraryWidth] = usePanelSize("studio-library");
+  const [sideWidth, setSideWidth] = usePanelSize("studio-side");
+  const sizes = {
+    ...(libraryWidth && { "--library": `${libraryWidth}px` }),
+    ...(sideWidth && { "--side": `${sideWidth}px` }),
+  } as CSSProperties;
   useEngine();
 
   useEffect(() => {
@@ -86,12 +92,14 @@ export function App() {
       ) : (
         <div
           className="workspace"
+          style={sizes}
           onDragOver={(event) => event.dataTransfer.types.includes("Files") && event.preventDefault()}
           onDrop={onDrop}
         >
           <TabStrip />
           <Toolbar onReel={() => setReel(true)} />
           <LibraryPane
+            onResize={setLibraryWidth}
             reconnect={
               reconnect &&
               (() =>
@@ -106,7 +114,7 @@ export function App() {
           {tab ? (
             <>
               <BoardStage tab={tab} />
-              <SidePanel tab={tab} key={tab.id} />
+              <SidePanel tab={tab} key={tab.id} onResize={setSideWidth} />
             </>
           ) : (
             <Welcome />

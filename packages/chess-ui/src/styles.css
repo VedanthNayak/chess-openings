@@ -150,8 +150,17 @@ a { color: var(--green-text); }
 .variation + .variation { margin-top: 5px; }
 .variation .move { font-weight: 500; font-size: 0.875rem; padding: 1px 5px; color: #d6d3cc; }
 .variation .move[aria-current] { color: var(--text); }
-.move-inline { display: inline-flex; align-items: center; white-space: nowrap; }
+.move-inline { display: inline-flex; vertical-align: middle; align-items: center; white-space: nowrap; }
 .move-inline .move-number { margin: 0 2px 0 4px; }
+
+/* Resize bars */
+.splitter { position: relative; flex: none; touch-action: none; border-radius: 4px; }
+.splitter[data-axis="x"] { width: 12px; cursor: col-resize; }
+.splitter[data-axis="y"] { height: 12px; cursor: row-resize; }
+.splitter::after { content: ""; position: absolute; inset: 0; margin: auto; border-radius: 2px; background: #6b665f; }
+.splitter[data-axis="x"]::after { width: 4px; height: 44px; }
+.splitter[data-axis="y"]::after { width: 44px; height: 4px; }
+.splitter:hover::after, .splitter[data-active]::after { background: var(--green); }
 
 /* Notes and small parts */
 .markdown { overflow-wrap: anywhere; line-height: 1.6; }

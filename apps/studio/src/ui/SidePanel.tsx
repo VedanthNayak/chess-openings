@@ -1,18 +1,22 @@
-import { BADGE_IMAGES, BADGE_INFO, Icon, Markdown, MoveTree, SideChip, studyLine } from "@opening-studio/chess-ui";
+import { BADGE_IMAGES, BADGE_INFO, Icon, Markdown, MoveTree, SideChip, Splitter, studyLine, usePanelSize } from "@opening-studio/chess-ui";
 import { BADGES, KEY_IDEA_TAGS, moveLabel, subtree, type Badge, type CopenNode, type KeyIdeaTag } from "@opening-studio/copen-format";
-import { useCallback, useState, type FormEvent } from "react";
+import { useCallback, useRef, useState, type FormEvent } from "react";
 import { editDetails } from "../actions";
 import { deleteSubtree, isMainline, promoteToMainline, reorderSibling } from "../lib/tree-edit";
 import { edit, editNode, goTo, playMove, useActiveTab, useSettings, type Tab } from "../state";
 import { attempt, Modal, openDialog } from "./dialogs";
 
-export function SidePanel({ tab }: { tab: Tab }) {
+export function SidePanel({ tab, onResize }: { tab: Tab; onResize: (width: number | null) => void }) {
+  const panel = useRef<HTMLElement>(null);
+  const notes = useRef<HTMLDivElement>(null);
+  const [notesHeight, setNotesHeight] = usePanelSize("studio-notes");
   const { meta, tree } = tab.file;
   const node = tree.nodes[tab.currentId]!;
   const select = useCallback((id: string) => goTo(id), []);
   const where = studyLine(meta);
   return (
-    <aside className="side">
+    <aside className="side" ref={panel}>
+      <Splitter target={panel} axis="x" after min={300} max={() => window.innerWidth * 0.55} label="Resize the moves and notes" onResize={onResize} />
       <header className="study-head">
         <button type="button" title="Edit study details" onClick={() => attempt(editDetails)}>
           <h1>{meta.title || "Untitled study"}</h1>
@@ -27,7 +31,10 @@ export function SidePanel({ tab }: { tab: Tab }) {
       </div>
       <TypeMove />
       <VariationBar tab={tab} />
-      <NodePanel node={node} />
+      <Splitter target={notes} axis="y" after min={150} max={() => window.innerHeight - 330} label="Resize the note" onResize={setNotesHeight} />
+      <div className="notes-slot" ref={notes} style={notesHeight ? { flexBasis: notesHeight } : undefined}>
+        <NodePanel node={node} />
+      </div>
     </aside>
   );
 }

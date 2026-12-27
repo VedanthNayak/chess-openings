@@ -16,14 +16,16 @@ import {
   NAV_KEYS,
   navigate,
   SideChip,
+  Splitter,
   studyLine,
   toggleMark,
   useHotkeys,
+  usePanelSize,
   type NavStep,
 } from "@opening-studio/chess-ui";
 import { moveLabel, type CopenFile, type Side } from "@opening-studio/copen-format";
 import { openCopen, positionStatus, tryMove } from "@opening-studio/copen-format/chess";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : "This file could not be opened.");
 
@@ -163,6 +165,14 @@ function Study({ file }: { file: CopenFile }) {
   const [drawMode, setDrawMode] = useState(false);
   const [color, setColor] = useState<string>(DRAW_COLORS[3].value);
   const node = tree.nodes[currentId]!;
+  const boardBox = useRef<HTMLDivElement>(null);
+  const noteBox = useRef<HTMLElement>(null);
+  const [boardWidth, setBoardWidth] = usePanelSize("viewer-board");
+  const [noteHeight, setNoteHeight] = usePanelSize("viewer-note");
+  const sizes = {
+    ...(boardWidth && { "--board": `${boardWidth}px` }),
+    ...(noteHeight && { "--note": `${noteHeight}px` }),
+  } as CSSProperties;
 
   const go = useCallback((id: string) => {
     setCurrentId(id);
@@ -204,18 +214,8 @@ function Study({ file }: { file: CopenFile }) {
   const where = studyLine(meta);
 
   return (
-    <main className="study">
-      <header className="study-title">
-        <h1>{meta.title || "Untitled study"}</h1>
-        <p>
-          <SideChip side={meta.side} />
-          {where && <span>{where}</span>}
-          {meta.author && <span>By {meta.author}</span>}
-          <span>Updated {formatDate(meta.updatedAt)}</span>
-        </p>
-      </header>
-
-      <div className="study-board">
+    <main className="study" style={sizes}>
+      <div className="study-board" ref={boardBox}>
         <div className="board-frame">
           <EvalBar view={evalView(node)} orientation={orientation} />
           <Board
@@ -271,35 +271,62 @@ function Study({ file }: { file: CopenFile }) {
             </button>
           </div>
         )}
+        {meta.changelog.length > 0 && (
+          <section className="study-log">
+            <h2>What changed</h2>
+            <Changelog entries={meta.changelog} />
+          </section>
+        )}
       </div>
 
-      <section className="study-note" aria-live="polite">
-        <h2>
-          {node.badge && <img src={BADGE_IMAGES[node.badge]} alt={BADGE_INFO[node.badge].label} title={BADGE_INFO[node.badge].label} />}
-          {moveLabel(node) || "Starting position"}
-        </h2>
-        {node.tags.length > 0 && (
-          <div className="tags">
-            {node.tags.map((tag) => (
-              <span key={tag} className="tag">
-                {tag}
-              </span>
-            ))}
-          </div>
-        )}
-        {node.noteMd.trim() ? <Markdown source={node.noteMd} /> : <p className="quiet">No note on this move.</p>}
-      </section>
+      <Splitter
+        target={boardBox}
+        axis="x"
+        min={260}
+        max={() => window.innerWidth - 360}
+        label="Resize the board"
+        onResize={setBoardWidth}
+      />
 
-      <section className="study-moves" aria-label="Moves">
-        <MoveTree tree={tree} currentId={currentId} onSelect={go} />
-      </section>
-
-      {meta.changelog.length > 0 && (
-        <section className="study-log">
-          <h2>What changed</h2>
-          <Changelog entries={meta.changelog} />
+      <div className="study-side">
+        <header className="study-title">
+          <h1>{meta.title || "Untitled study"}</h1>
+          <p>
+            <SideChip side={meta.side} />
+            {where && <span>{where}</span>}
+            {meta.author && <span>By {meta.author}</span>}
+            <span>Updated {formatDate(meta.updatedAt)}</span>
+          </p>
+        </header>
+        <section className="study-note" ref={noteBox} aria-live="polite">
+          <h2>
+            {node.badge && <img src={BADGE_IMAGES[node.badge]} alt={BADGE_INFO[node.badge].label} title={BADGE_INFO[node.badge].label} />}
+            {moveLabel(node) || "Starting position"}
+          </h2>
+          {node.tags.length > 0 && (
+            <div className="tags">
+              {node.tags.map((tag) => (
+                <span key={tag} className="tag">
+                  {tag}
+                </span>
+              ))}
+            </div>
+          )}
+          {node.noteMd.trim() ? <Markdown source={node.noteMd} /> : <p className="quiet">No note on this move.</p>}
         </section>
-      )}
+
+        <Splitter
+          target={noteBox}
+          axis="y"
+          min={90}
+          max={() => window.innerHeight - 260}
+          label="Resize the note"
+          onResize={setNoteHeight}
+        />
+        <section className="study-moves" aria-label="Moves">
+          <MoveTree tree={tree} currentId={currentId} onSelect={go} />
+        </section>
+      </div>
     </main>
   );
 }

@@ -11,6 +11,10 @@ Tools for building, recording and sharing a chess opening repertoire as `.copen`
 | `packages/chess-ui` | Shared design tokens, board, move tree, notes |
 | `Openings/` | The only source of published files: `<Opening_Slug>/<line_slug>.copen` |
 
+## Easiest way to start on Windows
+
+Install Node.js LTS from https://nodejs.org, then double-click `Start Opening Studio.bat`.
+
 ## Commands
 
 Needs Node 22+ and pnpm 10.
@@ -24,6 +28,7 @@ pnpm build           # all three apps
 ```
 
 ```bash
+pnpm start           # all three at once
 pnpm dev:studio      # http://localhost:5173
 pnpm dev:viewer      # http://localhost:5174
 pnpm dev:store       # http://localhost:5175

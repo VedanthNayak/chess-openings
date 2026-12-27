@@ -1,0 +1,2 @@
+# Windows needs these line endings, also in the ZIP download.
+*.bat -text

@@ -1,7 +1,7 @@
-import { Icon, SideChip } from "@opening-studio/chess-ui";
+import { Icon, SideChip, Splitter } from "@opening-studio/chess-ui";
 import { KEY_IDEA_TAGS, type CopenFile, type KeyIdeaTag, type ManifestEntry } from "@opening-studio/copen-format";
 import { openCopen } from "@opening-studio/copen-format/chess";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   connectLibrary,
   copyFolder,
@@ -19,13 +19,16 @@ import { search, type SearchHit, type SearchSource } from "../lib/search";
 import { activateTab, goTo, openFromLibrary, refreshLibrary, setLibrary, useActiveTab, useApp } from "../state";
 import { attempt, Menu } from "./dialogs";
 
-export function LibraryPane({ reconnect }: { reconnect: (() => void) | null }) {
+export function LibraryPane(props: { reconnect: (() => void) | null; onResize: (width: number | null) => void }) {
+  const { reconnect, onResize } = props;
+  const panel = useRef<HTMLElement>(null);
   const [query, setQuery] = useState("");
   const [tag, setTag] = useState<KeyIdeaTag | null>(null);
   const searching = query.trim() !== "" || tag !== null;
 
   return (
-    <aside className="library">
+    <aside className="library" ref={panel}>
+      <Splitter target={panel} axis="x" min={190} max={() => window.innerWidth * 0.35} label="Resize the library" onResize={onResize} />
       <div className="search">
         <Icon name="search" size={16} />
         <input
@@ -46,6 +49,26 @@ export function LibraryPane({ reconnect }: { reconnect: (() => void) | null }) {
       </div>
       {searching ? <SearchResults query={query} tag={tag} /> : <FolderTree reconnect={reconnect} />}
     </aside>
+  );
+}
+
+/** Browser storage is easy to lose and cannot be published, so the way out of it is always in view. */
+function ConnectFolder() {
+  if (!canConnectFolder) {
+    return (
+      <p className="library-note">
+        This browser cannot save into a folder, so studies stay inside it. Use Chrome or Edge to connect your Openings folder,
+        or choose Export and move the file there yourself.
+      </p>
+    );
+  }
+  return (
+    <div className="library-note">
+      <button type="button" className="btn" onClick={() => attempt(connectLibrary)}>
+        <Icon name="folder" size={16} /> Connect a folder
+      </button>
+      <p>Choose the project's Openings folder, so that saved studies appear on your website.</p>
+    </div>
   );
 }
 
@@ -108,11 +131,11 @@ function FolderTree({ reconnect }: { reconnect: (() => void) | null }) {
           <Icon name="folder" size={16} /> Reconnect your folder
         </button>
       )}
+      {library.kind === "browser" && !reconnect && <ConnectFolder />}
       <div className="folders">
         {folders.length === 0 && (
           <p className="library-hint">
             No openings here yet. Saving a study creates its folder.
-            {library.kind === "browser" && canConnectFolder && " To work on files on disk, connect a folder from the menu above."}
           </p>
         )}
         {folders.map((folder) => (

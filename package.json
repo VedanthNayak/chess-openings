@@ -11,6 +11,7 @@
     "build:book": "tsx scripts/build-book.ts",
     "test": "vitest run",
     "typecheck": "pnpm -r typecheck && tsc -p scripts",
+    "start": "pnpm --filter @opening-studio/studio prepare:assets && pnpm -r --parallel --filter \"./apps/*\" exec vite",
     "dev:studio": "pnpm --filter @opening-studio/studio dev",
     "dev:viewer": "pnpm --filter @opening-studio/viewer dev",
     "dev:store": "pnpm --filter @opening-studio/store dev",
