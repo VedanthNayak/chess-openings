@@ -14,6 +14,22 @@ fn take_opened_files(opened: State<OpenedFiles>) -> Vec<String> {
     std::mem::take(&mut *opened.0.lock().unwrap())
 }
 
+/// Creates `Documents/Opening Studio` and lets the window use it, so a new user has nothing to choose.
+#[tauri::command]
+fn default_library(app: AppHandle) -> Result<String, String> {
+    let documents = app
+        .path()
+        .document_dir()
+        .or_else(|_| app.path().home_dir())
+        .map_err(|error| error.to_string())?;
+    let folder = documents.join("Opening Studio");
+    std::fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
+    app.fs_scope()
+        .allow_directory(&folder, true)
+        .map_err(|error| error.to_string())?;
+    Ok(folder.to_string_lossy().into_owned())
+}
+
 fn is_copen(path: &Path) -> bool {
     path.extension()
         .is_some_and(|extension| extension.eq_ignore_ascii_case("copen"))
@@ -66,7 +82,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(OpenedFiles::default())
-        .invoke_handler(tauri::generate_handler![take_opened_files])
+        .invoke_handler(tauri::generate_handler![take_opened_files, default_library])
         .setup(|app| {
             let folder = std::env::current_dir().unwrap_or_default();
             open_files(app.handle(), copen_arguments(std::env::args(), &folder));

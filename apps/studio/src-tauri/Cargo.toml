@@ -1,6 +1,6 @@
 [package]
 name = "opening-studio"
-version = "1.0.0"
+version = "1.1.0"
 description = "Chess repertoire editor and Reel recorder"
 edition = "2021"
 rust-version = "1.80"

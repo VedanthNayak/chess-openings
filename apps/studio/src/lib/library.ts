@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { desktop } from "./platform";
 
 export interface LibraryFile {
@@ -399,7 +400,8 @@ export async function restoreLibrary(warn: (text: string) => void): Promise<Rest
       const library = desktopLibrary(path);
       if (await library.list().then(() => true, () => false)) return { library, reconnect: null };
     }
-    return { library: null, reconnect: null };
+    const fallback = await invoke<string>("default_library").catch(() => null);
+    return { library: fallback ? desktopLibrary(fallback) : null, reconnect: null };
   }
   if (import.meta.env.DEV) {
     const library = projectLibrary(warn);

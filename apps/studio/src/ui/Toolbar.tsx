@@ -35,11 +35,10 @@ export function TabStrip() {
                 onClick={() => activateTab(tab.id)}
                 onAuxClick={(event) => event.button === 1 && attempt(() => requestClose(tab.id))}
               >
-                {dirty && (
-                  <span className="dirty" title="Unsaved changes">
-                    *<span className="visually-hidden"> unsaved changes</span>
-                  </span>
-                )}
+                <span className="dirty" title={dirty ? "Unsaved changes" : undefined}>
+                  {dirty && "*"}
+                  {dirty && <span className="visually-hidden"> unsaved changes</span>}
+                </span>
                 {tabTitle(tab)}
               </button>
               <button

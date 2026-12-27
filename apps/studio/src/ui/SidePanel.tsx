@@ -122,8 +122,10 @@ function NodePanel({ node }: { node: CopenNode }) {
   return (
     <section className="node-panel" aria-label={`Notes for ${label}`}>
       <div className="node-head">
-        {node.badge && <img src={BADGE_IMAGES[node.badge]} alt="" width={20} height={20} />}
-        <h2>{label}</h2>
+        <h2>
+          {label}
+          {node.badge && <img src={BADGE_IMAGES[node.badge]} alt="" width={20} height={20} />}
+        </h2>
         {node.parentId && <BadgePicker node={node} />}
       </div>
       <TagToggles node={node} />

@@ -59,6 +59,11 @@ pnpm tauri dev
 pnpm tauri build
 ```
 
+The app saves studies in `Documents/Opening Studio` unless another folder is chosen.
+
+To build the Windows installer on Debian or Ubuntu, run `sudo apt install mingw-w64 nsis`,
+`rustup target add x86_64-pc-windows-gnu`, then `pnpm tauri build --target x86_64-pc-windows-gnu --bundles nsis`.
+
 Installers land in `apps/studio/src-tauri/target/release/bundle/`. Each system builds only its own installers. The `.copen`
 association is registered when the app is **installed**, not by `tauri dev`.
 

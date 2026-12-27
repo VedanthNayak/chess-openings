@@ -12,7 +12,14 @@ interface TreeProps {
 export function MoveTree({ tree, currentId, onSelect }: TreeProps) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    box.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" });
+    // Scrolls only the list itself. scrollIntoView would also move the page around it.
+    const scroller = box.current?.parentElement;
+    const active = box.current?.querySelector("[aria-current]");
+    if (!scroller || !active || scroller.scrollHeight <= scroller.clientHeight) return;
+    const view = scroller.getBoundingClientRect();
+    const item = active.getBoundingClientRect();
+    if (item.top < view.top) scroller.scrollTop += item.top - view.top - 8;
+    else if (item.bottom > view.bottom) scroller.scrollTop += item.bottom - view.bottom + 8;
   }, [currentId]);
 
   const token = (node: CopenNode) => (

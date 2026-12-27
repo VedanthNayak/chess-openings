@@ -14,6 +14,7 @@ import { legalDests, positionStatus } from "@opening-studio/copen-format/chess";
 import { useMemo } from "react";
 import { stopSweep, sweepStudy, useSweep } from "../engine/useEngine";
 import { draw, flipBoard, goTo, playMove, useApp, useSettings, type Tab } from "../state";
+import { playSound, type SoundStyle } from "../lib/sound";
 import { attempt } from "./dialogs";
 
 export function BoardStage({ tab }: { tab: Tab }) {
@@ -134,7 +135,22 @@ function StageControls({ tab }: { tab: Tab }) {
           </select>
         </label>
         <Toggle label="Coordinates" on={settings.coordinates} set={(coordinates) => settings.set({ coordinates })} />
-        <Toggle label="Sound" on={settings.sound} set={(sound) => settings.set({ sound })} />
+        <label>
+          <span className="visually-hidden">Move sounds</span>
+          <select
+            value={settings.soundStyle}
+            onChange={(e) => {
+              const soundStyle = e.target.value as SoundStyle;
+              settings.set({ soundStyle });
+              playSound("move", soundStyle);
+            }}
+          >
+            <option value="snappy">Snappy sounds</option>
+            <option value="wooden">Wooden sounds</option>
+            <option value="soft">Soft sounds</option>
+            <option value="off">No sounds</option>
+          </select>
+        </label>
         <Toggle
           label="Auto-orient"
           hint="Turn the board to the side the study is for when it opens"
@@ -175,11 +191,10 @@ function EngineControl({ tab }: { tab: Tab }) {
           </button>
         )
       )}
-      {on && !sweep && status !== "idle" && (
-        <span className="engine-status" role="status">
-          {status === "failed" ? "Engine could not start" : depth ? `Depth ${depth}` : "Thinking"}
-        </span>
-      )}
+      {/* Always present at a fixed width, so the controls and the board never shift while it changes. */}
+      <span className="engine-status" role="status" title={status === "failed" ? "The engine could not start" : undefined}>
+        {!on || sweep || status === "idle" ? "" : status === "failed" ? "No engine" : depth ? `Depth ${depth}` : "Thinking"}
+      </span>
     </>
   );
 }

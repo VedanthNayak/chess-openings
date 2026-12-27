@@ -7,7 +7,7 @@ import type { EngineFacts } from "./engine/annotate";
 import type { Library, LibraryFolder } from "./lib/library";
 import { splitPath } from "./lib/library";
 import { writeDiskFile, type PickedFile } from "./lib/platform";
-import { playMoveSound } from "./lib/sound";
+import { playSound, soundOf, type SoundStyle } from "./lib/sound";
 import { addMove, newId, patchNode } from "./lib/tree-edit";
 
 // ---------------------------------------------------------------- settings
@@ -15,7 +15,7 @@ import { addMove, newId, patchNode } from "./lib/tree-edit";
 export interface Settings {
   theme: BoardThemeId;
   coordinates: boolean;
-  sound: boolean;
+  soundStyle: SoundStyle;
   engine: boolean;
   autoOrient: boolean;
   author: string;
@@ -29,7 +29,7 @@ export const useSettings = create<Settings & { set: (patch: Partial<Settings>) =
     (set) => ({
       theme: "green",
       coordinates: true,
-      sound: true,
+      soundStyle: "snappy",
       engine: true,
       autoOrient: true,
       author: "",
@@ -218,10 +218,9 @@ export function applyEngineFacts(tabId: string, nodeId: string, facts: EngineFac
 // ---------------------------------------------------------------- moving around
 
 function soundFor(tab: Tab, id: string): void {
-  if (!useSettings.getState().sound) return;
   const node = tab.file.tree.nodes[id];
   const parent = node?.parentId ? tab.file.tree.nodes[node.parentId] : undefined;
-  if (node && parent) playMoveSound(node.san.includes("x"));
+  if (node && parent) playSound(soundOf(node.san), useSettings.getState().soundStyle);
 }
 
 export function goTo(id: string): void {
