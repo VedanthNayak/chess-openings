@@ -87,12 +87,14 @@ Recording depends on the system web view. Where it cannot record, Reel mode says
 
 `COPEN01`, a version byte (`1`), a flags byte (bit 0: gzip), then UTF-8 JSON. The schema is in
 `packages/copen-format/src/schema.ts`. Files are not encrypted or locked. Unknown keys are dropped on save, so engine lines
-cannot end up in a file. Scores are centipawns from White's side.
+cannot end up in a file. A move can name a sound effect; the author's own clips are stored under `sounds`. Scores are centipawns from White's side.
 
 ## Third-party work
 
 - [Stockfish.js](https://github.com/nmrugg/stockfish.js), **GPL-3.0**. Its license is copied next to the engine. Anyone who
   distributes a Studio build must meet the GPL's terms for it.
 - Chess pieces by Colin M.L. Burnett, CC BY-SA 3.0, recoloured.
+- Wood sounds by [Kenney](https://kenney.nl/assets/impact-sounds) and effects from the
+  [SFX Kit by Wyzowl](https://github.com/wyzowl/sfx-kit), CC0. Clips that authors add stay in their own files.
 - Book positions from the [Lichess openings list](https://github.com/lichess-org/chess-openings), CC0.
 - [Figtree](https://github.com/erikdkennedy/figtree), OFL-1.1.

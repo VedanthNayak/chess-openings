@@ -310,7 +310,7 @@ export function folderLibrary(root: FileSystemDirectoryHandle): Library {
 }
 
 /** Directory handles can only be kept in IndexedDB. */
-function handleStore<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+export function handleStore<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     const open = indexedDB.open("opening-studio", 1);
     open.onupgradeneeded = () => open.result.createObjectStore("handles");

@@ -11,3 +11,4 @@ export * from "./parts";
 export * from "./pieces";
 export * from "./themes";
 export * from "./Splitter";
+export * from "./sound";

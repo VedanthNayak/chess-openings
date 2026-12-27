@@ -27,6 +27,22 @@ const square = z.string().regex(/^[a-h][1-8]$/, "must be a square such as e4");
 const color = z.string().regex(/^(#[0-9a-fA-F]{3,8}|[a-zA-Z]{3,24})$/, "must be a hex or named colour");
 const isoDateTime = z.iso.datetime({ offset: true });
 
+/** A built-in effect such as `ding`, or `own-` and a hash for a clip stored in the file. */
+const soundId = z.string().regex(/^[a-z0-9-]{1,40}$/, "must be a sound id");
+
+/** A sound the author added. The clip travels inside the file, so the reader needs nothing else. */
+export const MAX_SOUND_BYTES = 1024 * 1024;
+export const SOUND_TYPES = ["audio/mpeg", "audio/wav", "audio/ogg", "audio/mp4", "audio/webm"] as const;
+export const soundSchema = z.object({
+  name: z.string().min(1).max(60),
+  type: z.enum(SOUND_TYPES),
+  /** Base64. */
+  data: z
+    .string()
+    .max(Math.ceil(MAX_SOUND_BYTES / 3) * 4)
+    .regex(/^[A-Za-z0-9+/]+={0,2}$/, "must be base64"),
+});
+
 /** Node ids are record keys, so names that collide with Object.prototype are refused. */
 const nodeId = z
   .string()
@@ -68,6 +84,8 @@ export const nodeSchema = z.object({
   tags: z.array(z.enum(KEY_IDEA_TAGS)),
   arrows: z.array(arrowSchema),
   highlights: z.array(highlightSchema),
+  /** Plays when the move is reached. Files from before this existed have none. */
+  sound: soundId.nullable().default(null),
 });
 
 export const treeSchema = z
@@ -77,7 +95,12 @@ export const treeSchema = z
     if (problem) ctx.addIssue({ code: "custom", message: problem, path: ["nodes"] });
   });
 
-export const copenSchema = z.object({ meta: metaSchema, tree: treeSchema });
+export const copenSchema = z.object({
+  meta: metaSchema,
+  tree: treeSchema,
+  /** The author's own clips, by id. */
+  sounds: z.record(soundId, soundSchema).default({}),
+});
 
 export type Badge = (typeof BADGES)[number];
 export type KeyIdeaTag = (typeof KEY_IDEA_TAGS)[number];
@@ -85,6 +108,7 @@ export type Side = "w" | "b";
 export type Arrow = z.infer<typeof arrowSchema>;
 export type Highlight = z.infer<typeof highlightSchema>;
 export type ChangelogEntry = z.infer<typeof changelogEntrySchema>;
+export type OwnSound = z.infer<typeof soundSchema>;
 export type CopenMeta = z.infer<typeof metaSchema>;
 export type CopenNode = z.infer<typeof nodeSchema>;
 export type CopenTree = z.infer<typeof treeSchema>;

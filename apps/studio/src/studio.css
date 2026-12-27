@@ -119,6 +119,11 @@ select { padding-block: 5px; font-size: var(--text-s); }
 .node-head { display: flex; align-items: center; gap: 8px; min-height: 32px; }
 .node-head h2 img { display: block; }
 .node-head h2 { flex: 1; display: flex; align-items: center; gap: 8px; font-size: 1rem; font-variant-numeric: tabular-nums; }
+.sound-picker { display: flex; align-items: center; gap: 4px; }
+.sound-picker label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.sound-picker select { flex: 1; min-width: 0; color: var(--text); }
+.sound-picker .btn { min-height: 32px; padding-inline: 10px; font-size: var(--text-s); }
+.sound-picker .btn-icon { width: 32px; padding: 0; }
 .note { flex: 1; display: flex; flex-direction: column; min-height: 130px; gap: 6px; }
 .note-head { display: flex; justify-content: space-between; align-items: center; }
 .note-head .btn { min-height: 30px; padding-inline: 8px; font-size: var(--text-s); }

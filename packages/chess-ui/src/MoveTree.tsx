@@ -1,6 +1,7 @@
 import { moveNumberOf, type CopenNode, type CopenTree } from "@opening-studio/copen-format";
 import { memo, useEffect, useRef, type ReactNode } from "react";
 import { BADGE_IMAGES, BADGE_INFO } from "./badges";
+import { Icon } from "./parts";
 
 interface TreeProps {
   tree: CopenTree;
@@ -113,6 +114,11 @@ const MoveToken = memo(function MoveToken(props: {
     >
       {node.badge && node.badge !== "book" && <img src={BADGE_IMAGES[node.badge]} alt={BADGE_INFO[node.badge].label} />}
       {node.san}
+      {node.sound && (
+        <span className="move-sound" role="img" aria-label="Has a sound effect">
+          <Icon name="sound" size={13} />
+        </span>
+      )}
       {(hasNote || node.tags.length > 0) && <i className="move-dot" role="img" aria-label="Has a note or tags" />}
     </button>
   );

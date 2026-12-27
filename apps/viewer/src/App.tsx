@@ -15,8 +15,11 @@ import {
   MoveTree,
   NAV_KEYS,
   navigate,
+  playArrival,
+  preloadSounds,
   SideChip,
   Splitter,
+  stopEffect,
   studyLine,
   toggleMark,
   useHotkeys,
@@ -187,6 +190,19 @@ const EmptyBoard = () => (
   </div>
 );
 
+/** A choice remembered in this browser. On unless the reader turned it off. */
+function useSwitch(name: string): [boolean, (on: boolean) => void] {
+  const key = `copen:${name}`;
+  const [on, setOn] = useState(() => localStorage.getItem(key) !== "off");
+  return [
+    on,
+    (next) => {
+      setOn(next);
+      localStorage.setItem(key, next ? "on" : "off");
+    },
+  ];
+}
+
 function Study({ file }: { file: CopenFile }) {
   const { meta, tree } = file;
   const [currentId, setCurrentId] = useState(tree.rootId);
@@ -204,10 +220,24 @@ function Study({ file }: { file: CopenFile }) {
     ...(noteHeight && { "--note": `${noteHeight}px` }),
   } as CSSProperties;
 
-  const go = useCallback((id: string) => {
-    setCurrentId(id);
-    setScratch(EMPTY_DRAWING);
+  const [moveSounds, setMoveSounds] = useSwitch("viewer-move-sounds");
+  const [effects, setEffects] = useSwitch("viewer-effects");
+  const hasEffects = useMemo(() => Object.values(tree.nodes).some((n) => n.sound), [tree]);
+  useEffect(() => {
+    preloadSounds();
+    return stopEffect;
   }, []);
+
+  const go = useCallback(
+    (id: string) => {
+      if (id === currentId) return;
+      setCurrentId(id);
+      setScratch(EMPTY_DRAWING);
+      if (tree.nodes[currentId]?.parentId === id) stopEffect();
+      else playArrival(file, id, { moves: moveSounds, effects });
+    },
+    [file, tree, currentId, moveSounds, effects],
+  );
   const flip = () => setOrientation((o) => (o === "w" ? "b" : "w"));
 
   useHotkeys((event) => {
@@ -290,6 +320,25 @@ function Study({ file }: { file: CopenFile }) {
               <Icon name="pencil" />
             </button>
           </div>
+        </div>
+        <div className="sound-switches">
+          <label>
+            <input type="checkbox" checked={moveSounds} onChange={(event) => setMoveSounds(event.target.checked)} />
+            Move sounds
+          </label>
+          {hasEffects && (
+            <label>
+              <input
+                type="checkbox"
+                checked={effects}
+                onChange={(event) => {
+                  setEffects(event.target.checked);
+                  if (!event.target.checked) stopEffect();
+                }}
+              />
+              Special sound effects
+            </label>
+          )}
         </div>
         {(drawMode || scratch.arrows.length + scratch.highlights.length > 0) && (
           <div className="scratch-tools">

@@ -1,10 +1,11 @@
 import { BADGE_IMAGES, BADGE_INFO, Icon, Markdown, MoveTree, SideChip, Splitter, studyLine, usePanelSize } from "@opening-studio/chess-ui";
-import { BADGES, KEY_IDEA_TAGS, moveLabel, subtree, type Badge, type CopenNode, type KeyIdeaTag } from "@opening-studio/copen-format";
+import { BADGES, KEY_IDEA_TAGS, moveLabel, subtree, type Badge, type CopenFile, type CopenNode, type KeyIdeaTag } from "@opening-studio/copen-format";
 import { useCallback, useRef, useState, type FormEvent } from "react";
 import { editDetails } from "../actions";
 import { deleteSubtree, isMainline, promoteToMainline, reorderSibling } from "../lib/tree-edit";
 import { edit, editNode, goTo, playMove, useActiveTab, useSettings, type Tab } from "../state";
 import { attempt, Modal, openDialog } from "./dialogs";
+import { SoundPicker } from "./SoundPicker";
 
 export function SidePanel({ tab, onResize }: { tab: Tab; onResize: (width: number | null) => void }) {
   const panel = useRef<HTMLElement>(null);
@@ -33,7 +34,7 @@ export function SidePanel({ tab, onResize }: { tab: Tab; onResize: (width: numbe
       <VariationBar tab={tab} />
       <Splitter target={notes} axis="y" after min={150} max={() => window.innerHeight - 330} label="Resize the note" onResize={setNotesHeight} />
       <div className="notes-slot" ref={notes} style={notesHeight ? { flexBasis: notesHeight } : undefined}>
-        <NodePanel node={node} />
+        <NodePanel file={tab.file} node={node} />
       </div>
     </aside>
   );
@@ -117,7 +118,7 @@ function VariationBar({ tab }: { tab: Tab }) {
   );
 }
 
-function NodePanel({ node }: { node: CopenNode }) {
+function NodePanel({ file, node }: { file: CopenFile; node: CopenNode }) {
   const label = moveLabel(node) || "Starting position";
   return (
     <section className="node-panel" aria-label={`Notes for ${label}`}>
@@ -129,6 +130,7 @@ function NodePanel({ node }: { node: CopenNode }) {
         {node.parentId && <BadgePicker node={node} />}
       </div>
       <TagToggles node={node} />
+      {node.parentId && <SoundPicker file={file} node={node} />}
       <NoteEditor node={node} docked />
     </section>
   );

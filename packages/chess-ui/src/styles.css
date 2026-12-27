@@ -141,6 +141,7 @@ a { color: var(--green-text); }
 .move[aria-current] { background: #56524c; box-shadow: inset 0 -2px 0 var(--green); }
 .move img { width: 15px; height: 15px; }
 .move-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--gold); align-self: flex-start; margin: 4px 0 0 -2px; }
+.move-sound { display: inline-flex; color: var(--gold); }
 .variations { margin: 2px 0 4px 44px; padding: 3px var(--space-2) 3px 0; }
 .variations .variations { margin: 1px 0 1px 6px; }
 .variation { border-left: 2px solid var(--border-strong); padding-left: 6px; }

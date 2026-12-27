@@ -1,5 +1,5 @@
-import { EMPTY_DRAWING, toggleMark, type BoardThemeId, type Drawing, type Score } from "@opening-studio/chess-ui";
-import { encodeCopen, type CopenFile, type CopenMeta, type CopenNode, type Side } from "@opening-studio/copen-format";
+import { EMPTY_DRAWING, playArrival, stopEffect, toggleMark, type BoardThemeId, type Drawing, type Score } from "@opening-studio/chess-ui";
+import { encodeCopen, pruneSounds, type CopenFile, type CopenMeta, type CopenNode, type OwnSound, type Side } from "@opening-studio/copen-format";
 import { openCopen, tryMove, type Promotion } from "@opening-studio/copen-format/chess";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
@@ -7,7 +7,6 @@ import type { EngineFacts } from "./engine/annotate";
 import type { Library, LibraryFolder } from "./lib/library";
 import { splitPath } from "./lib/library";
 import { writeDiskFile, type PickedFile } from "./lib/platform";
-import { playSound, soundOf, type SoundStyle } from "./lib/sound";
 import { addMove, newId, patchNode } from "./lib/tree-edit";
 
 // ---------------------------------------------------------------- settings
@@ -15,7 +14,8 @@ import { addMove, newId, patchNode } from "./lib/tree-edit";
 export interface Settings {
   theme: BoardThemeId;
   coordinates: boolean;
-  soundStyle: SoundStyle;
+  moveSounds: boolean;
+  effects: boolean;
   engine: boolean;
   autoOrient: boolean;
   author: string;
@@ -29,7 +29,8 @@ export const useSettings = create<Settings & { set: (patch: Partial<Settings>) =
     (set) => ({
       theme: "green",
       coordinates: true,
-      soundStyle: "snappy",
+      moveSounds: true,
+      effects: true,
       engine: true,
       autoOrient: true,
       author: "",
@@ -197,6 +198,13 @@ export const redo = () => travel("future", "past");
 export const editNode = (id: string, patch: Partial<CopenNode>, coalesce?: string) =>
   edit((tab) => ({ file: patchNode(tab.file, id, patch) }), coalesce);
 
+/** Gives a move a sound effect. A clip of the user's own is stored in the study along with it. */
+export const setNodeSound = (id: string, sound: string | null, clip?: OwnSound) =>
+  edit((tab) => {
+    const file = patchNode(tab.file, id, { sound });
+    return { file: sound && clip ? { ...file, sounds: { ...file.sounds, [sound]: clip } } : file };
+  });
+
 export function editMeta(patch: Partial<CopenMeta>): void {
   edit((tab) => ({ file: { ...tab.file, meta: { ...tab.file.meta, ...patch } } }));
   if (patch.side && useSettings.getState().autoOrient) updateActive(() => ({ orientation: patch.side! }));
@@ -218,9 +226,8 @@ export function applyEngineFacts(tabId: string, nodeId: string, facts: EngineFac
 // ---------------------------------------------------------------- moving around
 
 function soundFor(tab: Tab, id: string): void {
-  const node = tab.file.tree.nodes[id];
-  const parent = node?.parentId ? tab.file.tree.nodes[node.parentId] : undefined;
-  if (node && parent) playSound(soundOf(node.san), useSettings.getState().soundStyle);
+  const { moveSounds, effects } = useSettings.getState();
+  playArrival(tab.file, id, { moves: moveSounds, effects });
 }
 
 export function goTo(id: string): void {
@@ -228,6 +235,7 @@ export function goTo(id: string): void {
   if (!tab || tab.currentId === id || !tab.file.tree.nodes[id]) return;
   // Stepping back is silent, as on a real board: only a move that is played makes a sound.
   if (tab.file.tree.nodes[tab.currentId]?.parentId !== id) soundFor(tab, id);
+  else stopEffect();
   updateActive(() => ({ currentId: id, scratch: EMPTY_DRAWING }));
 }
 
@@ -286,7 +294,7 @@ export async function setLibrary(library: Library | null): Promise<void> {
 export async function writeTab(id: string, location: Location): Promise<void> {
   const tab = get().tabs.find((t) => t.id === id);
   if (!tab) return;
-  const stamped: CopenFile = { ...tab.file, meta: { ...tab.file.meta, updatedAt: new Date().toISOString() } };
+  const stamped: CopenFile = { ...pruneSounds(tab.file), meta: { ...tab.file.meta, updatedAt: new Date().toISOString() } };
   const bytes = encodeCopen(stamped);
   if (location.kind === "library") await get().library!.write(location.path, bytes);
   else await writeDiskFile(location.path, bytes);

@@ -1,5 +1,5 @@
 import fixWebmDuration from "fix-webm-duration";
-import { audioContext, tapSounds } from "../lib/sound";
+import { audioContext, tapSounds } from "@opening-studio/chess-ui";
 
 export const REEL_FPS = 30;
 

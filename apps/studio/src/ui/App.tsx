@@ -1,8 +1,9 @@
-import { Icon, Logo, NAV_KEYS, navigate, useHotkeys, usePanelSize } from "@opening-studio/chess-ui";
+import { Icon, Logo, NAV_KEYS, preloadSounds, navigate, useHotkeys, usePanelSize } from "@opening-studio/chess-ui";
 import { useEffect, useState, type CSSProperties, type DragEvent } from "react";
 import { connectDesktop, importPgnFiles, newStudy, openFiles, openPickedFiles, save, saveAs } from "../actions";
 import { useEngine } from "../engine/useEngine";
 import { restoreLibrary, type Library } from "../lib/library";
+import { loadOwnSounds } from "../lib/own-sounds";
 import { readBrowserFile } from "../lib/platform";
 import { ReelMode } from "../reel/ReelMode";
 import {
@@ -43,6 +44,8 @@ export function App() {
       setReconnect(() => restored.reconnect);
     });
     void attempt(connectDesktop);
+    preloadSounds();
+    void loadOwnSounds();
     const warn = (event: BeforeUnloadEvent) => {
       if (useApp.getState().tabs.some(isDirty)) event.preventDefault();
     };

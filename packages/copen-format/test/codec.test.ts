@@ -9,6 +9,7 @@ import {
   decodeCopen,
   encodeCopen,
   parseHeader,
+  pruneSounds,
   rawPayload,
   subtree,
   truncateToPlies,
@@ -170,6 +171,39 @@ describe("malformed payloads", () => {
       const file = rich();
       change(file);
       expect(codeOf(() => decodeCopen(frameJson(file))), change.toString()).toBe("bad-schema");
+    }
+  });
+});
+
+describe("sounds", () => {
+  const clip = { name: "Rook!", type: "audio/mpeg" as const, data: "SUQzBAAA" };
+
+  it("keeps clips, and opens files made before sounds existed", () => {
+    const file = rich();
+    file.tree.nodes.n1!.sound = "own-abc123";
+    file.tree.nodes.n2!.sound = "ding";
+    file.sounds["own-abc123"] = clip;
+    expect(openCopen(encodeCopen(file))).toEqual(file);
+    const old: any = rich();
+    delete old.sounds;
+    for (const node of Object.values<any>(old.tree.nodes)) delete node.sound;
+    expect(decodeCopen(frameJson(old))).toEqual(rich());
+  });
+
+  it("drops unused clips, including those cut from a preview", () => {
+    const file = rich();
+    file.tree.nodes.n5!.sound = "own-late";
+    file.sounds = { "own-late": clip, "own-unused": clip };
+    expect(Object.keys(pruneSounds(file).sounds)).toEqual(["own-late"]);
+    expect(truncateToPlies(file, 2).sounds).toEqual({});
+    expect(pruneSounds(rich()).sounds).toEqual({});
+  });
+
+  it("rejects clips that are not audio, not base64 or too big", () => {
+    for (const bad of [{ type: "text/html" }, { data: "<script>" }, { data: "A".repeat(1_400_000) }, { name: "" }]) {
+      const file: any = rich();
+      file.sounds["own-x"] = { ...clip, ...bad };
+      expect(codeOf(() => decodeCopen(frameJson(file)))).toBe("bad-schema");
     }
   });
 });

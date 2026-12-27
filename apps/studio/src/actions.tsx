@@ -1,6 +1,6 @@
 /** What the toolbar, menus and shortcuts do. Dialogs and storage meet here. */
 import { invoke } from "@tauri-apps/api/core";
-import { COPEN_MIME, createCopen, encodeCopen, truncateToPlies, type CopenFile } from "@opening-studio/copen-format";
+import { COPEN_MIME, createCopen, encodeCopen, pruneSounds, truncateToPlies, type CopenFile } from "@opening-studio/copen-format";
 import { openCopen } from "@opening-studio/copen-format/chess";
 import {
   chooseLibrary,
@@ -162,7 +162,7 @@ export async function exportStudy(kind: "copen" | "preview" | "pgn"): Promise<vo
     kind === "pgn"
       ? await exportFile(`${name}.pgn`, new TextEncoder().encode(exportPgn(file)), "application/x-chess-pgn")
       : kind === "copen"
-        ? await exportFile(`${name}.copen`, encodeCopen(file), COPEN_MIME)
+        ? await exportFile(`${name}.copen`, encodeCopen(pruneSounds(file)), COPEN_MIME)
         : await exportFile(
             `${name}.preview.copen`,
             encodeCopen(truncateToPlies(file, file.meta.previewPlies)),

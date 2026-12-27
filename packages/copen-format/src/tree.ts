@@ -14,6 +14,7 @@ export function createNode(init: Pick<CopenNode, "id" | "san" | "fen" | "parentI
     tags: [],
     arrows: [],
     highlights: [],
+    sound: null,
   };
 }
 
@@ -32,6 +33,7 @@ export function createCopen(meta: Partial<CopenMeta> = {}, fen: string = START_F
       ...meta,
     },
     tree: { rootId: "root", nodes: { root: createNode({ id: "root", san: "", fen, parentId: null }) } },
+    sounds: {},
   };
 }
 
@@ -80,7 +82,14 @@ export function truncateToPlies(file: CopenFile, plies: number): CopenFile {
     }
     level = next;
   }
-  return { meta: file.meta, tree: { rootId, nodes: kept } };
+  return pruneSounds({ ...file, tree: { rootId, nodes: kept } });
+}
+
+/** Leaves out clips that no move uses. Returns the same object when there is nothing to drop. */
+export function pruneSounds(file: CopenFile): CopenFile {
+  const used = new Set(Object.values(file.tree.nodes).map((node) => node.sound));
+  const kept = Object.entries(file.sounds).filter(([id]) => used.has(id));
+  return kept.length === Object.keys(file.sounds).length ? file : { ...file, sounds: Object.fromEntries(kept) };
 }
 
 /** Move number and side for the move that led to a node, read from the FEN after it. */

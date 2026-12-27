@@ -20,7 +20,7 @@
   padding: var(--space-4);
   display: grid;
   /* By default the board is as tall as the window allows. The bars override both sizes. */
-  grid-template-columns: min(var(--board, calc(100dvh - 118px)), 100vw - 360px) auto minmax(0, 1fr);
+  grid-template-columns: min(var(--board, calc(round(down, 100dvh - 194px, 32px) + 36px)), 100vw - 360px) auto minmax(0, 1fr);
   gap: var(--space-2);
   align-items: start;
 }
@@ -34,6 +34,9 @@
 .board-controls { display: flex; justify-content: space-between; margin-top: var(--space-3); }
 .board-controls > div { display: flex; gap: 6px; }
 .board-controls .btn-icon { width: 46px; min-height: 42px; }
+.sound-switches { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: var(--space-2); font-size: var(--text-s); color: var(--muted); }
+.sound-switches label { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
+.sound-switches input { width: 17px; height: 17px; accent-color: var(--green); }
 .scratch-tools { display: flex; align-items: center; gap: 10px; margin-top: var(--space-3); }
 .swatch { width: 28px; height: 28px; padding: 0; border-radius: 50%; border: 3px solid var(--bg); cursor: pointer; }
 .swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--text); }

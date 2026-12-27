@@ -14,7 +14,6 @@ import { legalDests, positionStatus } from "@opening-studio/copen-format/chess";
 import { useMemo } from "react";
 import { stopSweep, sweepStudy, useSweep } from "../engine/useEngine";
 import { draw, flipBoard, goTo, playMove, useApp, useSettings, type Tab } from "../state";
-import { playSound, type SoundStyle } from "../lib/sound";
 import { attempt } from "./dialogs";
 
 export function BoardStage({ tab }: { tab: Tab }) {
@@ -135,22 +134,8 @@ function StageControls({ tab }: { tab: Tab }) {
           </select>
         </label>
         <Toggle label="Coordinates" on={settings.coordinates} set={(coordinates) => settings.set({ coordinates })} />
-        <label>
-          <span className="visually-hidden">Move sounds</span>
-          <select
-            value={settings.soundStyle}
-            onChange={(e) => {
-              const soundStyle = e.target.value as SoundStyle;
-              settings.set({ soundStyle });
-              playSound("move", soundStyle);
-            }}
-          >
-            <option value="snappy">Snappy sounds</option>
-            <option value="wooden">Wooden sounds</option>
-            <option value="soft">Soft sounds</option>
-            <option value="off">No sounds</option>
-          </select>
-        </label>
+        <Toggle label="Move sounds" on={settings.moveSounds} set={(moveSounds) => settings.set({ moveSounds })} />
+        <Toggle label="Effects" hint="Play the sound effects given to special moves" on={settings.effects} set={(effects) => settings.set({ effects })} />
         <Toggle
           label="Auto-orient"
           hint="Turn the board to the side the study is for when it opens"
