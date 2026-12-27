@@ -13,11 +13,11 @@ import {
   renameFile,
   renameFolder,
 } from "../actions";
-import { canConnectFolder, disconnectFolder, stripExtension } from "../lib/library";
+import { browserLibrary, canConnectFolder, disconnectFolder, moveFromBrowser, stripExtension } from "../lib/library";
 import { desktop } from "../lib/platform";
 import { search, type SearchHit, type SearchSource } from "../lib/search";
 import { activateTab, goTo, openFromLibrary, refreshLibrary, setLibrary, useActiveTab, useApp } from "../state";
-import { attempt, Menu } from "./dialogs";
+import { attempt, Menu, notify } from "./dialogs";
 
 export function LibraryPane(props: { reconnect: (() => void) | null; onResize: (width: number | null) => void }) {
   const { reconnect, onResize } = props;
@@ -72,6 +72,40 @@ function ConnectFolder() {
   );
 }
 
+/** Studies saved before Studio could write to Openings/ are still in the browser. This brings them along. */
+function LeftInBrowser() {
+  const library = useApp((s) => s.library);
+  const folders = useApp((s) => s.folders);
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    void browserLibrary()
+      .list()
+      .then((found) => setCount(found.reduce((n, f) => n + f.files.length, 0)));
+  }, [folders]);
+  if (!count) return null;
+  return (
+    <div className="library-note">
+      <button
+        type="button"
+        className="btn btn-primary"
+        onClick={() =>
+          attempt(async () => {
+            try {
+              const moved = await moveFromBrowser(library!);
+              notify(`Moved ${moved} ${moved === 1 ? "study" : "studies"} to your Openings folder`);
+            } finally {
+              await refreshLibrary();
+            }
+          })
+        }
+      >
+        Move {count} {count === 1 ? "study" : "studies"} here
+      </button>
+      <p>You saved {count === 1 ? "this" : "these"} earlier, inside the browser. Moving puts {count === 1 ? "it" : "them"} in your Openings folder and on your website.</p>
+    </div>
+  );
+}
+
 function FolderTree({ reconnect }: { reconnect: (() => void) | null }) {
   const library = useApp((s) => s.library);
   const folders = useApp((s) => s.folders);
@@ -111,7 +145,7 @@ function FolderTree({ reconnect }: { reconnect: (() => void) | null }) {
         <button type="button" className="btn btn-quiet btn-icon" aria-label="New folder" title="New folder" onClick={() => attempt(createFolder)}>
           <Icon name="plus" />
         </button>
-        {(desktop || canConnectFolder) && (
+        {(desktop || (canConnectFolder && library.kind !== "project")) && (
           <Menu
             label="Library location"
             className="btn btn-quiet btn-icon"
@@ -132,6 +166,7 @@ function FolderTree({ reconnect }: { reconnect: (() => void) | null }) {
         </button>
       )}
       {library.kind === "browser" && !reconnect && <ConnectFolder />}
+      {library.kind === "project" && <LeftInBrowser />}
       <div className="folders">
         {folders.length === 0 && (
           <p className="library-hint">

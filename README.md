@@ -36,7 +36,8 @@ pnpm dev:store       # http://localhost:5175
 
 ## Publishing an opening
 
-1. In Studio, connect the `Openings/` folder (desktop app, Chrome or Edge) and save the study there.
+1. Save the study in Studio. Started with `pnpm start` or the Windows start file, it saves straight into `Openings/` in any
+   browser and refreshes the local store. The desktop app asks for the folder once.
 2. Add a changelog line under **Details**.
 3. Run `pnpm build:site` and upload `apps/store/dist` to any static host. It contains the store, with the viewer at `/viewer/`.
 

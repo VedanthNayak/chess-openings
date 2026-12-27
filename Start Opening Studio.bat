@@ -7,6 +7,13 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+netstat -an | findstr /r /c:":517[345] .*LISTENING" >nul
+if not errorlevel 1 (
+  echo Opening Studio is already running in another window.
+  echo Close that window first, then run this again.
+  pause
+  exit /b 1
+)
 echo Getting ready. The first time can take a few minutes.
 call npx --yes pnpm@10 install
 if errorlevel 1 (

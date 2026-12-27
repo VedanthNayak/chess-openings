@@ -13,7 +13,7 @@ export interface LibraryFolder {
 
 /** One folder level of .copen files, the same shape as Openings/ in the repository. */
 export interface Library {
-  kind: "desktop" | "folder" | "browser";
+  kind: "desktop" | "project" | "folder" | "browser";
   label: string;
   list(): Promise<LibraryFolder[]>;
   read(path: string): Promise<Uint8Array>;
@@ -149,6 +149,63 @@ export function browserLibrary(storage: Storage = localStorage): Library {
       setFolders(folders().filter((name) => name !== target));
     },
   };
+}
+
+// ---------------------------------------------------------------- Openings/ through the local server
+
+/** Reads and writes the project's Openings folder by way of the server that Studio runs from. */
+function projectLibrary(): Library {
+  const call = async (method: string, route: string, params: Record<string, string> = {}, body?: Uint8Array) => {
+    const query = new URLSearchParams(params);
+    let response: Response;
+    try {
+      response = await fetch(`/__openings${route}?${query}`, {
+        method,
+        headers: { "x-opening-studio": "1" },
+        body: body as Uint8Array<ArrayBuffer> | undefined,
+      });
+    } catch {
+      throw new Error("Studio's start window is closed, so nothing can be saved. Start it again, then retry. Keep this tab open.");
+    }
+    if (!response.ok) {
+      const { message } = (await response.json().catch(() => ({}))) as { message?: string };
+      throw new Error(message ?? "The Openings folder could not be reached.");
+    }
+    return response;
+  };
+  return {
+    kind: "project",
+    label: "Openings",
+    async list() {
+      const folders = (await (await call("GET", "/")).json()) as { name: string; files: string[] }[];
+      return toFolders(
+        folders.map((f) => f.name),
+        folders.flatMap((f) => f.files.map((file) => `${f.name}/${file}`)),
+      );
+    },
+    read: async (path) => new Uint8Array(await (await call("GET", "/file", { path })).arrayBuffer()),
+    write: async (path, bytes) => void (await call("PUT", "/file", { path }, bytes)),
+    exists: async (path) => (await call("GET", "/exists", { path })).json(),
+    createFolder: async (name) => void (await call("POST", "/folder", { path: name })),
+    rename: async (from, to) => void (await call("POST", "/rename", { path: from, to })),
+    remove: async (path) => void (await call("DELETE", "/", { path })),
+  };
+}
+
+/** Moves studies saved inside this browser into `target`. Each leaves the browser only once it is safely written. */
+export async function moveFromBrowser(target: Library): Promise<number> {
+  const source = browserLibrary();
+  let moved = 0;
+  for (const folder of await source.list()) {
+    for (const file of folder.files) {
+      const bytes = await source.read(file.path);
+      await target.write(await freePath(target, folder.name, stripExtension(file.name)), bytes);
+      await source.remove(file.path);
+      moved++;
+    }
+    await source.remove(folder.name);
+  }
+  return moved;
 }
 
 // ---------------------------------------------------------------- File System Access API (Chrome, Edge)
@@ -341,6 +398,10 @@ export async function restoreLibrary(): Promise<Restored> {
       if (await library.list().then(() => true, () => false)) return { library, reconnect: null };
     }
     return { library: null, reconnect: null };
+  }
+  if (import.meta.env.DEV) {
+    const library = projectLibrary();
+    if (await library.list().then(() => true, () => false)) return { library, reconnect: null };
   }
   if (canConnectFolder) {
     const handle = await handleStore<DirectoryHandle | undefined>("readonly", (s) => s.get("library")).catch(() => undefined);
