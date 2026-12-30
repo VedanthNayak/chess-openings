@@ -1,7 +1,7 @@
 import fixWebmDuration from "fix-webm-duration";
 import { audioContext, tapSounds } from "@opening-studio/chess-ui";
 
-export const REEL_FPS = 30;
+export const REEL_FPS = 60;
 
 export interface RecordingFormat {
   label: string;
@@ -12,14 +12,26 @@ export interface RecordingFormat {
 const pickMime = (candidates: string[]) =>
   typeof MediaRecorder === "undefined" ? undefined : candidates.find((mime) => MediaRecorder.isTypeSupported(mime));
 
-/** What this browser can record. WebM first; MP4 as well where available, since Instagram does not accept WebM. */
+/**
+ * What this browser can record. MP4 first where available: Instagram takes it, and most computers
+ * encode it in hardware, which is what keeps 60 frames a second smooth.
+ */
 export function recordingFormats(): RecordingFormat[] {
-  const webm = pickMime(["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"]);
-  // Only with AAC sound: some browsers put Opus in MP4, which many apps refuse.
-  const mp4 = pickMime(["video/mp4;codecs=avc1.640028,mp4a.40.2", "video/mp4;codecs=avc1.4d0028,mp4a.40.2"]);
+  const webm = pickMime([
+    "video/webm;codecs=avc1.64002A,opus",
+    "video/webm;codecs=h264,opus",
+    "video/webm;codecs=vp8,opus",
+    "video/webm",
+  ]);
+  // Level 4.2 (the "2A") is what 1080 by 1920 at 60 frames needs. Only with AAC sound: some browsers put Opus in MP4, which many apps refuse.
+  const mp4 = pickMime([
+    "video/mp4;codecs=avc1.64002A,mp4a.40.2",
+    "video/mp4;codecs=avc1.4D002A,mp4a.40.2",
+    "video/mp4;codecs=avc1.640028,mp4a.40.2",
+  ]);
   return [
-    ...(webm ? [{ label: "WebM", mime: webm, extension: "webm" as const }] : []),
     ...(mp4 ? [{ label: "MP4", mime: mp4, extension: "mp4" as const }] : []),
+    ...(webm ? [{ label: "WebM", mime: webm, extension: "webm" as const }] : []),
   ];
 }
 
@@ -108,7 +120,7 @@ export function startRecording(canvas: HTMLCanvasElement, audio: MediaStreamTrac
   const video = canvas.captureStream(REEL_FPS);
   const recorder = new MediaRecorder(new MediaStream([...video.getVideoTracks(), audio]), {
     mimeType: format.mime,
-    videoBitsPerSecond: 10_000_000,
+    videoBitsPerSecond: 16_000_000,
     audioBitsPerSecond: 160_000,
   });
   const chunks: Blob[] = [];

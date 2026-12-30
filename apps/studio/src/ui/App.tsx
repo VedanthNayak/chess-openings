@@ -44,8 +44,7 @@ export function App() {
       setReconnect(() => restored.reconnect);
     });
     void attempt(connectDesktop);
-    preloadSounds();
-    void loadOwnSounds();
+    void loadOwnSounds().then(preloadSounds);
     const warn = (event: BeforeUnloadEvent) => {
       if (useApp.getState().tabs.some(isDirty)) event.preventDefault();
     };
@@ -77,7 +76,10 @@ export function App() {
     if (step) goTo(navigate(current.file.tree, current.currentId, step));
     else if (key === "f") flipBoard();
     else if (key === "c") clearScratch();
-    else return false;
+    else if (reel && /^[1-9]$/.test(key)) {
+      const reply = current.file.tree.nodes[current.currentId]!.childrenIds[Number(key) - 1];
+      if (reply) goTo(reply);
+    } else return false;
     return true;
   });
 

@@ -15,12 +15,13 @@ export function useEngine(): void {
   const tab = useActiveTab();
   const enabled = useSettings((s) => s.engine);
   const sweeping = useSweep((s) => s !== null);
+  const recording = useApp((s) => s.recording);
   const file = tab?.file;
   const pending = useMemo(() => {
-    if (!file || !enabled || sweeping) return null;
+    if (!file || !enabled || sweeping || recording) return null;
     const path = pathTo(file.tree, tab.currentId).reverse();
     return path.find((node) => needsEngine(file, node.id))?.id ?? null;
-  }, [file, tab?.currentId, enabled, sweeping]);
+  }, [file, tab?.currentId, enabled, sweeping, recording]);
 
   useEffect(() => {
     if (!tab || !pending) return;
@@ -43,7 +44,7 @@ export function useEngine(): void {
   }, [tab?.id, pending]);
 
   // Saving while the engine is still busy would otherwise leave its results out of the file.
-  const finishSave = !pending && !sweeping && tab?.followSave && tab.location && isDirty(tab) ? tab : null;
+  const finishSave = !pending && !sweeping && !recording && tab?.followSave && tab.location && isDirty(tab) ? tab : null;
   useEffect(() => {
     if (!finishSave) return;
     writeTab(finishSave.id, finishSave.location!).catch((error: unknown) => {

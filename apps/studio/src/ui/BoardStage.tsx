@@ -14,7 +14,8 @@ import { legalDests, positionStatus } from "@opening-studio/copen-format/chess";
 import { useMemo } from "react";
 import { stopSweep, sweepStudy, useSweep } from "../engine/useEngine";
 import { draw, flipBoard, goTo, playMove, useApp, useSettings, type Tab } from "../state";
-import { attempt } from "./dialogs";
+import { attempt, openDialog } from "./dialogs";
+import { MoveSoundsDialog } from "./MoveSoundsDialog";
 
 export function BoardStage({ tab }: { tab: Tab }) {
   const settings = useSettings();
@@ -135,6 +136,9 @@ function StageControls({ tab }: { tab: Tab }) {
         </label>
         <Toggle label="Coordinates" on={settings.coordinates} set={(coordinates) => settings.set({ coordinates })} />
         <Toggle label="Move sounds" on={settings.moveSounds} set={(moveSounds) => settings.set({ moveSounds })} />
+        <button type="button" className="link" onClick={() => openDialog((close) => <MoveSoundsDialog onClose={() => close(null)} />)}>
+          Change sounds
+        </button>
         <Toggle label="Effects" hint="Play the sound effects given to special moves" on={settings.effects} set={(effects) => settings.set({ effects })} />
         <Toggle
           label="Auto-orient"

@@ -13,6 +13,18 @@ export function soundOf(san: string): MoveSound {
   return san.includes("x") ? "capture" : "move";
 }
 
+/** Replacements for the recorded move sounds, chosen on this device. */
+let replacements: Partial<Record<MoveSound, string>> = {};
+export function replaceMoveSounds(sounds: Partial<Record<MoveSound, string>>): void {
+  replacements = sounds;
+}
+const moveAudio = (sound: MoveSound) => replacements[sound] ?? MOVE_AUDIO[sound];
+
+export async function playMoveSound(sound: MoveSound): Promise<void> {
+  const buffer = await bufferFor(moveAudio(sound));
+  if (buffer) start(buffer);
+}
+
 const bytesOf = (base64: string) => Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
 
 /** Throws when the browser cannot play the clip. */
@@ -51,7 +63,7 @@ export function tapSounds(node: AudioNode): () => void {
 
 /** Decodes the built-in sounds ahead of time, so the first move is not late. */
 export function preloadSounds(): void {
-  for (const data of Object.values(MOVE_AUDIO)) void bufferFor(data);
+  for (const sound of Object.keys(MOVE_AUDIO) as MoveSound[]) void bufferFor(moveAudio(sound));
   for (const { data } of Object.values(EFFECT_AUDIO)) void bufferFor(data);
 }
 
@@ -94,6 +106,6 @@ export function playArrival(
   stopEffect();
   const node = file.tree.nodes[id];
   if (!node?.san) return;
-  if (options.moves) void bufferFor(MOVE_AUDIO[soundOf(node.san)]).then((buffer) => buffer && start(buffer));
+  if (options.moves) void playMoveSound(soundOf(node.san));
   if (options.effects && node.sound) playEffect(node.sound, file.sounds, options.moves ? 0.09 : 0);
 }

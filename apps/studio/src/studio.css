@@ -192,7 +192,7 @@ select { padding-block: 5px; font-size: var(--text-s); }
 .notice .btn:hover { background: rgb(0 0 0 / 0.12); color: inherit; }
 
 /* Reel mode */
-.reel { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 340px; background: #191815; }
+.reel { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 380px; background: #191815; }
 .reel-stage { display: grid; place-items: center; padding: var(--space-4); min-height: 0; container-type: size; }
 .reel-phone { position: relative; width: min(100cqw, 100cqh * 9 / 16); aspect-ratio: 9 / 16; border-radius: 14px; overflow: hidden; box-shadow: 0 0 0 1px var(--border-strong); }
 .reel-phone canvas { display: block; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
@@ -210,6 +210,16 @@ select { padding-block: 5px; font-size: var(--text-s); }
 .reel-record time { font-variant-numeric: tabular-nums; }
 .stop-mark { width: 14px; height: 14px; border-radius: 3px; background: #fff; }
 .reel-take video { width: 60%; justify-self: center; border-radius: var(--radius-m); background: #000; aspect-ratio: 9 / 16; }
+.reel-tree { width: 100%; height: clamp(150px, 30vh, 340px); overflow-y: auto; scrollbar-gutter: stable; background: #2a2825; border-radius: var(--radius-s); }
+.branches { display: flex; flex-wrap: wrap; gap: 6px; }
+.branches .btn { min-height: 38px; font-variant-numeric: tabular-nums; }
+.branches kbd { font: inherit; font-size: 0.75rem; color: var(--muted); }
+.reel-controls summary { cursor: pointer; font-weight: 600; color: var(--muted); }
+.reel-mic { display: grid; gap: var(--space-3); justify-items: start; margin-top: var(--space-3); }
+.move-sounds { padding: var(--space-3) var(--space-5) var(--space-5); }
+.move-sounds > p { color: var(--muted); margin-bottom: var(--space-4); }
+.move-sound-row { display: grid; grid-template-columns: 80px minmax(0, 1fr) auto auto auto; gap: 6px; align-items: center; padding: 6px 0; border-top: 1px solid var(--border); }
+.move-sound-row span { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .reel-note { color: var(--muted); font-size: var(--text-s); }
 .mic-row { display: flex; gap: var(--space-2); width: 100%; }
 .mic-row select { flex: 1; }

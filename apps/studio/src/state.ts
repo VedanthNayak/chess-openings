@@ -71,6 +71,8 @@ interface AppState {
   library: Library | null;
   folders: LibraryFolder[];
   drawMode: boolean;
+  /** A Reel is being recorded, so the engine rests and leaves the processor to the video. */
+  recording: boolean;
   /** Score of the search in progress. Shown while the engine works, never saved. */
   live: { nodeId: string; score: Score; depth: number } | null;
   engineStatus: "idle" | "thinking" | "failed";
@@ -82,6 +84,7 @@ export const useApp = create<AppState>()(() => ({
   library: null,
   folders: [],
   drawMode: false,
+  recording: false,
   live: null,
   engineStatus: "idle",
 }));

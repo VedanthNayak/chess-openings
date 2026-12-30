@@ -49,7 +49,7 @@ the store's files (CORS).
 
 ## Viewer website
 
-GitHub Pages serves `docs/`, a built copy of the viewer, at https://vedanthnayak.github.io/opening-studio/. After changing
+GitHub Pages serves `docs/`, a built copy of the viewer, at https://vedanthnayak.github.io/chess-openings/. After changing
 the viewer, run `pnpm publish:viewer`, commit and push.
 
 ## Desktop app

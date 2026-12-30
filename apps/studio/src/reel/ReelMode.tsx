@@ -4,6 +4,7 @@ import {
   Icon,
   lastMoveOf,
   markdownToText,
+  MoveTree,
   navigate,
   studyLine,
   type NavStep,
@@ -12,6 +13,7 @@ import { moveLabel } from "@opening-studio/copen-format";
 import { positionStatus } from "@opening-studio/copen-format/chess";
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { exportFile } from "../lib/platform";
+import { stopSweep, sweepStudy } from "../engine/useEngine";
 import { fileSlug } from "../lib/library";
 import { attempt, confirmDialog, notify } from "../ui/dialogs";
 import { clearScratch, drawScratch, flipBoard, goTo, useApp, useSettings, type Tab } from "../state";
@@ -81,9 +83,10 @@ export function ReelMode({ tab, onExit }: { tab: Tab; onExit: () => void }) {
       composer.current = painter;
       const paint = (now: number) => {
         frame = requestAnimationFrame(paint);
-        // A little slack, so a 60 Hz screen lands on every second refresh.
-        if (now - last < 1000 / REEL_FPS - 4) return;
-        last = now;
+        // Faster screens skip refreshes evenly. The slack keeps a 60 Hz screen from missing any.
+        const interval = 1000 / REEL_FPS;
+        if (now - last < interval - 2) return;
+        last = now - last > interval * 2 ? now : last + interval;
         painter.draw(now);
       };
       frame = requestAnimationFrame(paint);
@@ -94,6 +97,20 @@ export function ReelMode({ tab, onExit }: { tab: Tab; onExit: () => void }) {
       composer.current = null;
     };
   }, []);
+  // Scores the whole study up front, so the evaluation bar is ready before the camera rolls.
+  useEffect(() => {
+    if (useSettings.getState().engine) void sweepStudy(tab).catch(() => undefined);
+    return () => {
+      stopSweep();
+      useApp.setState({ recording: false });
+    };
+  }, []);
+  const rolling = phase.name === "countdown" || phase.name === "recording";
+  useEffect(() => {
+    if (rolling) stopSweep();
+    useApp.setState({ recording: rolling });
+  }, [rolling]);
+
   useEffect(() => composer.current?.setScene(scene, performance.now()), [scene]);
 
   useEffect(() => {
@@ -235,7 +252,59 @@ export function ReelMode({ tab, onExit }: { tab: Tab; onExit: () => void }) {
         )}
 
         <section>
-          <h2>Microphone</h2>
+          <h2>Moves</h2>
+          <Branches tab={tab} />
+          <div className="reel-tree">
+            <MoveTree tree={tab.file.tree} currentId={tab.currentId} onSelect={goTo} />
+          </div>
+          <div className="nav-buttons">
+            {step("start", "Start")}
+            {step("previous", "Previous move")}
+            {step("next", "Next move")}
+            {step("end", "End of line")}
+            <button type="button" className="btn btn-icon" aria-label="Flip board" title="Flip board (F)" onClick={flipBoard}>
+              <Icon name="flip" />
+            </button>
+          </div>
+          <div className="swatches" role="group" aria-label="Arrow colour">
+            {DRAW_COLORS.map((color) => (
+              <DrawSwatch key={color.value} {...color} />
+            ))}
+            <button type="button" className="link" onClick={clearScratch}>
+              Clear arrows
+            </button>
+          </div>
+          <p className="reel-note">
+            Only the phone picture is recorded, so click any move above, sidelines included. Left and right arrow keys step
+            through a line, and number keys pick a branch. Drag on the board to draw, C clears, F flips.
+          </p>
+        </section>
+
+        <section>
+          <h2>Video</h2>
+          <div className="segments" role="radiogroup" aria-label="File type">
+            {formats.map((option) => (
+              <label key={option.extension}>
+                <input type="radio" name="format" disabled={busy} checked={format === option} onChange={() => setFormat(option)} />
+                <span>{option.label}</span>
+              </label>
+            ))}
+          </div>
+          <p className="reel-note">
+            {formats.some((f) => f.extension === "mp4")
+              ? "Instagram accepts MP4 but not WebM."
+              : "Instagram does not accept WebM. Convert the take to MP4 before uploading it."}
+          </p>
+          <label className="toggle">
+            <input type="checkbox" checked={guides} onChange={(e) => setGuides(e.target.checked)} />
+            Show roughly what Instagram covers
+          </label>
+          <p className="reel-note">Keep this window in front while recording. Browsers pause hidden windows.</p>
+        </section>
+
+        <details>
+          <summary>Microphone ({audio.active ? (audio.muted ? "muted" : "on") : "off"})</summary>
+          <div className="reel-mic">
           {audio.devices.length || audio.active ? (
             <div className="mic-row">
               <select aria-label="Microphone" value={audio.active ?? ""} onChange={(e) => attempt(() => audio.use(e.target.value || null))}>
@@ -264,55 +333,26 @@ export function ReelMode({ tab, onExit }: { tab: Tab; onExit: () => void }) {
             </button>
           )}
           <Meter mix={audio.mix} />
-        </section>
-
-        <section>
-          <h2>Present</h2>
-          <div className="nav-buttons">
-            {step("start", "Start")}
-            {step("previous", "Previous move")}
-            {step("next", "Next move")}
-            {step("end", "End of line")}
-            <button type="button" className="btn btn-icon" aria-label="Flip board" title="Flip board (F)" onClick={flipBoard}>
-              <Icon name="flip" />
-            </button>
           </div>
-          <div className="swatches" role="group" aria-label="Arrow colour">
-            {DRAW_COLORS.map((color) => (
-              <DrawSwatch key={color.value} {...color} />
-            ))}
-            <button type="button" className="link" onClick={clearScratch}>
-              Clear arrows
-            </button>
-          </div>
-          <p className="reel-note">
-            Arrow keys step through moves, F flips the board, and dragging on the board draws. Arrows drawn here are not saved to
-            the study; press C to clear them.
-          </p>
-        </section>
-
-        <section>
-          <h2>Video</h2>
-          <div className="segments" role="radiogroup" aria-label="File type">
-            {formats.map((option) => (
-              <label key={option.extension}>
-                <input type="radio" name="format" disabled={busy} checked={format === option} onChange={() => setFormat(option)} />
-                <span>{option.label}</span>
-              </label>
-            ))}
-          </div>
-          <p className="reel-note">
-            {formats.some((f) => f.extension === "mp4")
-              ? "Instagram accepts MP4 but not WebM."
-              : "Instagram does not accept WebM. Convert the take to MP4 before uploading it."}
-          </p>
-          <label className="toggle">
-            <input type="checkbox" checked={guides} onChange={(e) => setGuides(e.target.checked)} />
-            Show roughly what Instagram covers
-          </label>
-          <p className="reel-note">Keep this window in front while recording. Browsers pause hidden windows.</p>
-        </section>
+        </details>
       </aside>
+    </div>
+  );
+}
+
+/** The replies recorded here. More than one means the study branches, and any of them can be shown. */
+function Branches({ tab }: { tab: Tab }) {
+  const { tree } = tab.file;
+  const replies = tree.nodes[tab.currentId]!.childrenIds;
+  if (!replies.length) return <p className="reel-note">End of this line. Pick another move below to jump there.</p>;
+  return (
+    <div className="branches" role="group" aria-label="Next move">
+      {replies.map((id, i) => (
+        <button key={id} type="button" className="btn" onClick={() => goTo(id)}>
+          {replies.length > 1 && i < 9 && <kbd>{i + 1}</kbd>}
+          {moveLabel(tree.nodes[id]!)}
+        </button>
+      ))}
     </div>
   );
 }

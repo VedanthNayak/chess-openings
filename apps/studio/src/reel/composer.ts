@@ -41,6 +41,7 @@ const BOARD = { x: 84, y: 412, size: SQUARE * 8 };
 const BAR = { x: 34, width: 36 };
 const LEFT = BAR.x;
 const RIGHT = BOARD.x + BOARD.size;
+const BADGE = 52;
 const GLIDE_MS = 200;
 const FONT = '"Figtree Variable", system-ui, sans-serif';
 
@@ -52,12 +53,21 @@ const loadImage = (src: string) =>
     image.src = src;
   });
 
-let assets: Promise<Map<string, HTMLImageElement>> | null = null;
+/** Drawn once at the size it is used, because scaling an SVG on every frame is slow. */
+function raster(image: HTMLImageElement, size: number): HTMLCanvasElement {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  canvas.getContext("2d")!.drawImage(image, 0, 0, size, size);
+  return canvas;
+}
+
+export type ReelImages = Map<string, HTMLCanvasElement>;
+let assets: Promise<ReelImages> | null = null;
 /** Loads piece and badge pictures and the font, so the first recorded frame is complete. */
 export function loadReelAssets() {
   assets ??= (async () => {
     const sources = Object.entries({ ...PIECE_IMAGES, ...BADGE_IMAGES });
-    const images = await Promise.all(sources.map(async ([key, src]) => [key, await loadImage(src)] as const));
+    const images = await Promise.all(sources.map(async ([key, src]) => [key, raster(await loadImage(src), key in PIECE_IMAGES ? SQUARE : BADGE)] as const));
     await Promise.all(["500", "600", "700"].map((weight) => document.fonts.load(`${weight} 40px ${FONT}`)));
     return new Map(images);
   })();
@@ -100,25 +110,34 @@ export function wrapText(measure: (text: string) => number, text: string, width:
 }
 
 export class ReelComposer {
-  private readonly ctx: CanvasRenderingContext2D;
+  private ctx: CanvasRenderingContext2D;
+  private readonly screen: CanvasRenderingContext2D;
+  /** Everything that only changes from move to move: text, squares, highlights. */
+  private readonly backdrop: CanvasRenderingContext2D;
   private scene: ReelScene | null = null;
   private pieces: PlacedPiece[] = [];
   private from = new Map<number, [number, number]>();
   private movedAt = 0;
   private bar = 50;
+  private drawnAt = 0;
 
   constructor(
     canvas: HTMLCanvasElement,
-    private readonly images: Map<string, HTMLImageElement>,
+    private readonly images: ReelImages,
   ) {
     canvas.width = REEL_WIDTH;
     canvas.height = REEL_HEIGHT;
-    this.ctx = canvas.getContext("2d", { alpha: false })!;
+    this.ctx = this.screen = canvas.getContext("2d", { alpha: false })!;
+    const layer = document.createElement("canvas");
+    layer.width = REEL_WIDTH;
+    layer.height = REEL_HEIGHT;
+    this.backdrop = layer.getContext("2d", { alpha: false })!;
   }
 
   setScene(scene: ReelScene, now: number): void {
     const previous = this.scene;
     this.scene = scene;
+    this.paintBackdrop(scene);
     if (previous?.fen === scene.fen && previous.orientation === scene.orientation) return;
     const still = !previous || previous.orientation !== scene.orientation;
     const shown = new Map(this.pieces.map((p) => [p.key, this.positionOf(p, now, previous?.orientation ?? "w")]));
@@ -143,14 +162,25 @@ export class ReelComposer {
   }
 
   draw(now: number): void {
-    const { ctx, scene } = this;
+    const { scene } = this;
     if (!scene) return;
-    ctx.fillStyle = "#262421";
-    ctx.fillRect(0, 0, REEL_WIDTH, REEL_HEIGHT);
-    this.drawHeader(scene);
+    this.screen.drawImage(this.backdrop.canvas, 0, 0);
+    // Eased by time, so the bar moves at the same speed at any frame rate.
+    const elapsed = Math.min(100, Math.max(0, now - this.drawnAt));
+    this.drawnAt = now;
+    this.bar += (scene.evaluation.white - this.bar) * (1 - Math.exp(-elapsed / 190));
     this.drawBar(scene);
-    this.drawBoard(scene, now);
+    this.drawPieces(scene, now);
+  }
+
+  private paintBackdrop(scene: ReelScene): void {
+    this.ctx = this.backdrop;
+    this.ctx.fillStyle = "#262421";
+    this.ctx.fillRect(0, 0, REEL_WIDTH, REEL_HEIGHT);
+    this.drawHeader(scene);
+    this.drawSquares(scene);
     this.drawCaption(scene);
+    this.ctx = this.screen;
   }
 
   private font(weight: number, size: number): void {
@@ -183,7 +213,6 @@ export class ReelComposer {
 
   private drawBar({ evaluation, orientation }: ReelScene): void {
     const { ctx } = this;
-    this.bar += (evaluation.white - this.bar) * 0.16;
     ctx.save();
     ctx.beginPath();
     ctx.roundRect(BAR.x, BOARD.y, BAR.width, BOARD.size, 6);
@@ -199,12 +228,13 @@ export class ReelComposer {
     const bottom = whiteAhead === (orientation === "w");
     this.font(700, 19);
     ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
     ctx.fillStyle = whiteAhead ? "#302e2b" : "#f3f2ee";
     ctx.fillText(evaluation.text, BAR.x + BAR.width / 2, bottom ? BOARD.y + BOARD.size - 12 : BOARD.y + 25);
   }
 
-  private drawBoard(scene: ReelScene, now: number): void {
-    const { ctx, images } = this;
+  private drawSquares(scene: ReelScene): void {
+    const { ctx } = this;
     const { orientation } = scene;
     const theme = BOARD_THEMES[scene.theme];
     ctx.save();
@@ -252,11 +282,19 @@ export class ReelComposer {
       }
     }
 
+    ctx.restore();
+  }
+
+  private drawPieces(scene: ReelScene, now: number): void {
+    const { ctx, images } = this;
+    const { orientation } = scene;
+    ctx.save();
+    ctx.translate(BOARD.x, BOARD.y);
     // Pieces on the move are drawn last, so they pass over the others.
     const moving = (p: PlacedPiece) => Number(this.from.has(p.key) && scene.lastMove?.to === p.square);
     for (const piece of [...this.pieces].sort((a, b) => moving(a) - moving(b))) {
       const [x, y] = this.positionOf(piece, now, orientation);
-      ctx.drawImage(images.get(piece.code)!, x * SQUARE, y * SQUARE, SQUARE, SQUARE);
+      ctx.drawImage(images.get(piece.code)!, x * SQUARE, y * SQUARE);
     }
 
     ctx.save();
@@ -273,10 +311,10 @@ export class ReelComposer {
 
     if (scene.badge && scene.lastMove) {
       const [x, y] = squareToXY(scene.lastMove.to, orientation);
-      const size = 52;
+      const size = BADGE;
       // Kept on the canvas at the right edge and clear of the header at the top.
       const bx = Math.min((x + 1) * SQUARE - size * 0.62, BOARD.size - size * 0.8);
-      ctx.drawImage(images.get(scene.badge)!, bx, y * SQUARE - size * 0.35, size, size);
+      ctx.drawImage(images.get(scene.badge)!, bx, y * SQUARE - size * 0.35);
     }
     ctx.restore();
   }

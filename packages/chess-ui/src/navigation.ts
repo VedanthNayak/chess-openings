@@ -51,8 +51,24 @@ export function useHotkeys(handler: (event: KeyboardEvent) => boolean | void): v
       if (typing(event.target) && !command) return;
       if (latest.current(event)) event.preventDefault();
     };
+    // After a mouse click on a menu or option the arrow keys go back to the board. People who
+    // reached it with the keyboard keep their focus.
+    let pointer = false;
+    const onPointer = () => (pointer = true);
+    const onKeyFirst = () => (pointer = false);
+    const onChange = ({ target }: Event) => {
+      if (pointer && target instanceof HTMLElement && target.matches("select, input[type=radio], input[type=checkbox]")) target.blur();
+    };
+    window.addEventListener("pointerdown", onPointer, true);
+    window.addEventListener("keydown", onKeyFirst, true);
+    window.addEventListener("change", onChange);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("pointerdown", onPointer, true);
+      window.removeEventListener("keydown", onKeyFirst, true);
+      window.removeEventListener("change", onChange);
+      window.removeEventListener("keydown", onKey);
+    };
   }, []);
 }
 
